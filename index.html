@@ -1,0 +1,1272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mala counter</title>
+<meta name="description" content="Count mantras on a 108-bead mala, with rounds done and remaining.">
+<meta name="theme-color" content="#140b28">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mala">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+/* Layout: a phone-sized app shell. Devotional night: deep indigo sky with a glow in the deity's colour above and a saffron dawn glow below, gold line work, a slowly turning lotus mandala behind the bead ring. One committed dark look. */
+:root {
+  --h: 25;
+  --stage: #0a0616;
+  --bg: #140b28;
+  --surface: rgba(255, 244, 220, .06);
+  --fg: #f8ecd4;
+  --cream: #ffe9b8;
+  --muted: #bdadcd;
+  --gold: #f0c26a;
+  --line: rgba(240, 194, 106, .24);
+  --bead-off: rgba(255, 244, 220, .14);
+  --accent: hsl(var(--h) 92% 68%);
+  --bead-on: hsl(var(--h) 92% 66%);
+  --halo: hsl(var(--h) 90% 58% / .42);
+  --guru: #ff8a3d;
+  --scrim: rgba(5, 2, 12, .66);
+  --sheet: #1c1136;
+  --font-display: "Tiro Devanagari Hindi", "Noto Serif Devanagari", Georgia, serif;
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+html { padding-top: env(safe-area-inset-top, 0px); background: var(--bg); }
+body {
+  margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body);
+  font-size: 15px; line-height: 1.4; overflow: hidden;
+}
+button, select, textarea, input { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+.app {
+  position: relative; height: 100%; width: 100%; max-width: 430px; margin: 0 auto;
+  display: flex; flex-direction: column; overflow: hidden;
+  background:
+    radial-gradient(1.4px 1.4px at 12% 9%, rgba(255,240,210,.8), transparent),
+    radial-gradient(1px 1px at 82% 6%, rgba(255,240,210,.7), transparent),
+    radial-gradient(1.2px 1.2px at 92% 22%, rgba(255,240,210,.6), transparent),
+    radial-gradient(1px 1px at 6% 34%, rgba(255,240,210,.55), transparent),
+    radial-gradient(1.3px 1.3px at 70% 14%, rgba(255,240,210,.65), transparent),
+    radial-gradient(1px 1px at 30% 4%, rgba(255,240,210,.6), transparent),
+    radial-gradient(120% 55% at 50% -8%, hsl(var(--h) 75% 42% / .5), transparent 62%),
+    radial-gradient(110% 45% at 50% 112%, hsl(28 92% 48% / .32), transparent 62%),
+    var(--bg);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+@media (min-width: 520px) {
+  body { display: grid; place-items: center; background: var(--stage); }
+  .app { width: 410px; height: min(100%, 860px); border-radius: 34px; border: 1px solid var(--line); box-shadow: 0 0 60px hsl(var(--h) 80% 40% / .25); }
+}
+.label { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+
+.top { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding-top: 14px; text-align: center; flex: none; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 6px 4px; min-width: 0; }
+.stat b { display: block; font-size: 1.2rem; font-variant-numeric: tabular-nums; font-weight: 600; line-height: 1.2; color: var(--cream); }
+.stat span { font-size: 10px; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+
+.card { flex: 0 1 auto; max-height: 36%; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 12px 0 4px; }
+.halo {
+  flex: none; width: 80px; height: 80px; border-radius: 50%; display: grid; place-items: center; color: var(--accent);
+  background: radial-gradient(circle at 50% 50%, var(--halo), transparent 72%);
+  box-shadow: inset 0 0 0 1px var(--line), 0 0 28px var(--halo);
+  animation: breathe 5s ease-in-out infinite;
+}
+.halo svg { filter: drop-shadow(0 0 6px var(--halo)); }
+@keyframes breathe { 50% { box-shadow: inset 0 0 0 1px var(--line), 0 0 40px var(--halo); } }
+.deity { font-family: var(--font-display); color: var(--gold); letter-spacing: .02em; }
+.deity small { font-family: var(--font-serif); color: var(--muted); font-size: 14px; letter-spacing: .14em; text-transform: uppercase; margin-left: 6px; }
+.mtext { font-family: var(--font-display); font-size: clamp(1.3rem, 6vw, 1.7rem); line-height: 1.4; white-space: pre-line; text-wrap: balance; overflow-wrap: anywhere; max-width: 100%; color: var(--cream); text-shadow: 0 0 18px var(--halo); }
+.mtext.long { font-size: clamp(1.05rem, 4.6vw, 1.25rem); }
+.mtr { font-family: var(--font-serif); font-style: italic; font-size: 15px; color: var(--fg); opacity: .9; overflow-wrap: anywhere; }
+.men { color: var(--muted); font-size: 12px; max-width: 38ch; }
+
+.ringwrap { flex: 1 1 0; min-height: 0; container-type: size; display: grid; place-items: center; }
+.mala { position: relative; width: min(100cqw, 100cqh); aspect-ratio: 1; }
+.mala svg.ring { position: relative; width: 100%; height: 100%; display: block; }
+.mandala { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--gold); opacity: .5; animation: turn 160s linear infinite; }
+@keyframes turn { to { transform: rotate(360deg); } }
+.bead { fill: var(--bead-off); transition: fill .25s; }
+.bead.on { fill: var(--bead-on); stroke: var(--bead-on); stroke-width: 2; stroke-opacity: .35; }
+.bead.now { fill: var(--cream); stroke: var(--accent); stroke-width: 5; stroke-opacity: .55; }
+.guru { fill: var(--guru); stroke: var(--gold); stroke-width: 2; }
+.tassel { stroke: var(--guru); }
+.thread { fill: none; stroke: var(--line); stroke-width: 1.5; }
+.tap {
+  position: absolute; inset: 17%; border-radius: 50%; border: 1px solid var(--line); cursor: pointer;
+  background: radial-gradient(circle at 50% 40%, rgba(40, 22, 78, .62), rgba(16, 8, 34, .72));
+  backdrop-filter: blur(1px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  box-shadow: inset 0 0 30px hsl(var(--h) 80% 40% / .25); transition: transform .08s;
+}
+.tap:active { transform: scale(.97); }
+.tap.pulse { animation: glow .5s ease-out; }
+@keyframes glow { from { box-shadow: 0 0 0 0 var(--halo), inset 0 0 30px var(--halo); } to { box-shadow: 0 0 0 22px transparent, inset 0 0 30px hsl(var(--h) 80% 40% / .25); } }
+.tap:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.tap .num { font-size: clamp(2.6rem, 17cqw, 4.6rem); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; color: var(--cream); text-shadow: 0 0 22px var(--halo); }
+.tap .of { color: var(--muted); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+.tap .cta { margin-top: 4px; color: var(--gold); font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
+
+.progress { flex: none; display: flex; flex-direction: column; gap: 4px; align-items: center; padding: 4px 0 8px; }
+.dots { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-height: 26px; overflow: hidden; }
+.dot { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--gold); opacity: .5; }
+.dot.done { background: var(--gold); opacity: 1; box-shadow: 0 0 8px var(--gold); }
+.dot.cur { opacity: 1; border-color: var(--accent); }
+.msg { min-height: 1.3em; text-align: center; color: var(--gold); font-family: var(--font-serif); font-style: italic; font-size: 16px; }
+
+.tabs { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); margin: 0 -16px; padding: 6px 16px calc(6px + env(safe-area-inset-bottom, 0px)); background: rgba(10, 6, 22, .55); backdrop-filter: blur(8px); }
+.tab { background: transparent; border: 0; border-radius: 10px; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--muted); font-size: 11px; letter-spacing: .08em; cursor: pointer; }
+.tab:hover { color: var(--gold); }
+.tab:focus-visible, .btn:focus-visible, .chip:focus-visible, .pick:focus-visible, .txt:focus-visible, .goal input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+.scrim { position: absolute; inset: 0; background: var(--scrim); z-index: 20; }
+.sheet {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 30; max-height: 88%; overflow-y: auto;
+  background: linear-gradient(180deg, var(--sheet), #120a26); border-top: 1px solid var(--line); border-radius: 24px 24px 0 0;
+  box-shadow: 0 -10px 40px hsl(var(--h) 80% 40% / .18);
+  padding: 16px max(16px, env(safe-area-inset-left, 0px)) calc(16px + env(safe-area-inset-bottom, 0px));
+  display: flex; flex-direction: column; gap: 14px; animation: rise .22s ease-out;
+}
+@keyframes rise { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.sheethead { display: flex; align-items: center; justify-content: space-between; }
+.sheethead h2 { margin: 0; font-family: var(--font-serif); font-size: 1.4rem; font-weight: 500; color: var(--gold); }
+
+.chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; margin: 0 -2px; }
+.chip { --ch: 30; flex: none; display: flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px 6px 8px; cursor: pointer; color: var(--muted); white-space: nowrap; }
+.chip svg { color: hsl(var(--ch) 70% 70% / .7); }
+.chip[aria-pressed="true"] { border-color: hsl(var(--ch) 92% 66%); color: var(--cream); box-shadow: 0 0 14px hsl(var(--ch) 90% 55% / .35), inset 0 0 0 1px hsl(var(--ch) 92% 66%); }
+.chip[aria-pressed="true"] svg { color: hsl(var(--ch) 92% 68%); }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.pick { width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.pick option { background: var(--sheet); color: var(--fg); }
+.txt { width: 100%; min-height: 64px; resize: vertical; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-family: var(--font-display); font-size: 1.1rem; color: var(--cream); }
+.txt::placeholder { color: var(--muted); opacity: .8; font-family: var(--font-body); font-size: 14px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; cursor: pointer; }
+.btn.live { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 14px var(--halo); }
+.btn.primary { background: linear-gradient(135deg, #f6d27c, #e8993a); border-color: transparent; color: #2a1405; font-weight: 600; justify-content: center; letter-spacing: .04em; }
+.goal { cursor: default; justify-content: space-between; }
+.goal input { width: 64px; background: transparent; border: 0; border-bottom: 1px solid var(--gold); text-align: center; color: var(--cream); }
+.confirm { color: #ff8f7d; border-color: #ff8f7d !important; }
+@media (prefers-reduced-motion: reduce) { .bead, .tap, .halo, .mandala, .tap.pulse { transition: none; animation: none; } .sheet { animation: none; } }
+
+.who { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 12px; }
+.me { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, #f6d27c, #e8993a); color: #2a1405; font-weight: 600; flex: none; }
+.me .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cream); font-family: var(--font-serif); font-size: 1.2rem; }
+.daypill { flex: none; display: inline-flex; align-items: center; gap: 7px; background: var(--surface); border: 1px solid var(--gold); color: var(--cream); border-radius: 999px; padding: 7px 13px; font-weight: 600; font-size: 14px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.daypill .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bead-off); border: 1px solid var(--gold); }
+.daypill.done .dot { background: #6fe39a; border-color: #6fe39a; box-shadow: 0 0 8px #6fe39a; }
+.daypill:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.icon-btn { flex: none; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; width: 38px; height: 38px; display: grid; place-items: center; cursor: pointer; color: var(--muted); padding: 0; }
+.icon-btn:hover { color: var(--gold); }
+.icon-btn:focus-visible, .day:focus-visible, .sess:focus-visible, .urow:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.icon-btn:disabled { opacity: .35; cursor: default; }
+.app.padb .tabs { padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px)); }
+.app.padb .sheet { padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px)); }
+
+.login { position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column; gap: 16px; overflow-y: auto;
+  padding: calc(28px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px));
+  background: radial-gradient(120% 55% at 50% -8%, hsl(28 80% 42% / .45), transparent 62%), radial-gradient(110% 45% at 50% 112%, hsl(28 92% 48% / .28), transparent 62%), var(--bg); }
+.login .hero { text-align: center; margin-top: 6px; }
+.login .om { font-family: var(--font-display); font-size: 3.6rem; line-height: 1; color: var(--gold); text-shadow: 0 0 30px hsl(35 90% 55% / .6); }
+.login h1 { margin: 8px 0 4px; font-family: var(--font-serif); font-weight: 500; font-size: 2.1rem; color: var(--cream); }
+.ulist { display: flex; flex-direction: column; gap: 8px; }
+.urow { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; cursor: pointer; }
+.urow .nm { color: var(--cream); font-size: 1.05rem; overflow-wrap: anywhere; }
+.urow small { display: block; color: var(--muted); font-size: 12px; }
+.urow .go { margin-left: auto; color: var(--gold); flex: none; }
+.input { width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; color: var(--cream); }
+.input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+.toast { position: absolute; z-index: 60; left: 16px; right: 16px; top: calc(10px + env(safe-area-inset-top, 0px)); max-width: 398px; margin: 0 auto;
+  display: flex; align-items: center; gap: 12px; background: linear-gradient(135deg, #2c1b57, #1c1136); border: 1px solid var(--gold); color: var(--cream);
+  border-radius: 16px; padding: 12px 14px; box-shadow: 0 8px 28px rgba(0,0,0,.5), 0 0 18px hsl(35 90% 55% / .25); touch-action: none; user-select: none; animation: drop .25s ease-out; }
+.toast .ti { font-size: 1.6rem; line-height: 1; flex: none; }
+.toast .ti.ok { color: #6fe39a; font-weight: 700; }
+.toast .tm { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.toast .tm small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+.toast.out { transition: transform .2s, opacity .2s; opacity: 0; }
+@keyframes drop { from { transform: translateY(-24px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.cal-head { display: flex; align-items: center; justify-content: space-between; }
+.cal-head .mon { font-family: var(--font-serif); font-size: 1.35rem; color: var(--cream); }
+.dow, .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.dow span { font-size: 10px; letter-spacing: .08em; color: var(--muted); text-transform: uppercase; }
+.day { aspect-ratio: 1; border-radius: 10px; border: 1px solid transparent; background: var(--surface); color: var(--muted); font-variant-numeric: tabular-nums; cursor: pointer; padding: 0; font-size: 14px; }
+.day.blank { visibility: hidden; }
+.day.green { background: hsl(142 55% 26% / .75); border-color: hsl(142 62% 52%); color: #eaffef; }
+.day.red { background: hsl(0 58% 30% / .65); border-color: hsl(0 72% 62%); color: #ffeaea; }
+.day.today { box-shadow: 0 0 0 2px var(--gold); color: var(--cream); }
+.day.sel { outline: 2px solid var(--cream); outline-offset: 1px; }
+.day.off { opacity: .4; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; border: 1px solid transparent; }
+.daycard { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.daycard h3 { margin: 0; font-family: var(--font-serif); font-size: 1.2rem; font-weight: 500; color: var(--cream); }
+.daycard .sub { color: var(--muted); font-size: 13px; }
+.sess { width: 100%; text-align: left; display: flex; align-items: center; gap: 10px; background: rgba(255,244,220,.05); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; cursor: pointer; }
+.sess .t { flex: 1; min-width: 0; }
+.sess .t b { color: var(--cream); font-weight: 600; }
+.sess .t small { display: block; color: var(--muted); font-size: 12px; }
+.sess svg { flex: none; color: var(--gold); transition: transform .2s; }
+.sess[aria-expanded="true"] svg { transform: rotate(90deg); }
+.detail { margin: -2px 0 2px; padding: 8px 12px; border-left: 2px solid var(--gold); display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 13px; }
+.detail dt { color: var(--muted); }
+.detail dd { margin: 0; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } .sess svg { transition: none; } }
+
+.timer { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.timer b { color: var(--cream); font-size: 15px; font-variant-numeric: tabular-nums; min-width: 3.2em; text-align: center; }
+.timer b.paused { opacity: .55; font-style: italic; }
+.mini { background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 12px; cursor: pointer; color: var(--fg); }
+.mini:disabled { opacity: .4; cursor: default; }
+.mini:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.mini.confirm { color: #ff8f7d; border-color: #ff8f7d; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.seg button { flex: 1; padding: 9px; background: transparent; border: 0; color: var(--muted); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: rgba(240, 194, 106, .18); color: var(--cream); font-weight: 600; }
+.seg button:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.viewbox { display: flex; flex-direction: column; gap: 14px; }
+.drow { width: 100%; display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; text-align: left; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 12px; padding: 10px 12px; cursor: pointer; }
+.drow.green { border-left-color: hsl(142 62% 52%); }
+.drow.red { border-left-color: hsl(0 72% 62%); }
+.drow.today { border-left-color: var(--gold); }
+.drow .dn { font-family: var(--font-serif); font-size: 1.15rem; color: var(--gold); white-space: nowrap; }
+.drow .dt { min-width: 0; }
+.drow .dt b { color: var(--cream); font-weight: 600; }
+.drow .dt small { display: block; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.drow svg { color: var(--gold); transition: transform .2s; }
+.drow[aria-expanded="true"] svg { transform: rotate(90deg); }
+.dbody { display: flex; flex-direction: column; gap: 8px; margin: -4px 0 4px 8px; padding-left: 10px; border-left: 2px solid var(--line); }
+.dbody .note { color: var(--muted); font-size: 13px; }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Tiro+Devanagari+Hindi&family=Cormorant+Garamond:ital,wght@0,500;1,500&display=swap">
+</head>
+<body>
+<div class="app" id="app">
+  <div class="who">
+    <div class="me"><div class="avatar" id="avatar">?</div><span class="nm" id="uname"></span></div>
+    <div class="row" style="flex-wrap:nowrap;align-items:center;gap:8px">
+    <button class="daypill" id="dayPill" type="button" aria-label="Day count. Tap for day-wise history"><span class="dot"></span><span id="dayNum">Day 1</span></button>
+    <button class="icon-btn" id="tabSet" type="button" aria-label="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></button>
+    </div>
+  </div>
+
+  <header class="top" aria-live="polite">
+    <div class="stat"><b id="sRound">1</b><span>Round</span></div>
+    <div class="stat"><b id="sLeft">108</b><span>Left in round</span></div>
+    <div class="stat"><b id="sRoundsLeft">3</b><span>Rounds to go</span></div>
+  </header>
+
+  <section class="card" aria-live="polite">
+    <div class="halo" id="halo"></div>
+    <div class="deity" id="deityName"></div>
+    <div class="mtext" id="mText"></div>
+    <div class="mtr" id="mTr"></div>
+    <div class="men" id="mEn"></div>
+  </section>
+
+  <div class="ringwrap">
+    <div class="mala">
+      <svg class="mandala" id="mandala" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"></svg>
+      <svg class="ring" viewBox="0 0 400 400" aria-hidden="true">
+        <circle class="thread" cx="200" cy="200" r="170"></circle>
+        <g id="beads"></g>
+      </svg>
+      <button id="tap" class="tap" type="button" aria-label="Count one chant">
+        <span class="num" id="num">0</span>
+        <span class="of">of 108</span>
+        <span class="cta" id="cta">Chant</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="progress">
+    <div class="timer" id="timer">
+      <span id="tStart"></span><b id="tClock"></b>
+      <button class="mini" id="tPause" type="button">Pause</button>
+      <button class="mini" id="tRestart" type="button">Restart</button>
+    </div>
+    <div class="dots" id="dots" aria-hidden="true"></div>
+    <div class="msg" id="msg" role="status"></div>
+    <div class="label" id="total"></div>
+  </div>
+
+  <nav class="tabs" aria-label="App">
+    <button class="tab" id="tabMantra" type="button">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"></path><path d="M4 21a2 2 0 0 1 2-2h13"></path></svg>
+      Mantra
+    </button>
+    <button class="tab" id="undo" type="button">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"></path><path d="M4 9h10a6 6 0 0 1 0 12h-3"></path></svg>
+      Undo
+    </button>
+    <button class="tab" id="tabProg" type="button">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path><path d="M8 15l2.5 2.5L16 13"></path></svg>
+      Progress
+    </button>
+  </nav>
+
+  <div class="scrim" id="scrim" hidden></div>
+
+  <section class="sheet" id="sheetProg" role="dialog" aria-modal="true" aria-label="Your progress" hidden>
+    <div class="sheethead"><h2>Your progress</h2><button class="btn" type="button" data-close>Close</button></div>
+    <div class="top" style="padding-top:0">
+      <div class="stat"><b id="pStreak">0</b><span>Day streak</span></div>
+      <div class="stat"><b id="pMalas">0</b><span>Malas this month</span></div>
+      <div class="stat"><b id="pDays">0</b><span>Green days</span></div>
+    </div>
+    <div class="seg" role="group" aria-label="View">
+      <button id="segCal" type="button" aria-pressed="true">Calendar</button>
+      <button id="segList" type="button" aria-pressed="false">Day by day</button>
+    </div>
+    <div id="viewCal" class="viewbox">
+    <div class="cal-head">
+      <button class="icon-btn" id="prevM" type="button" aria-label="Previous month"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button>
+      <div class="mon" id="monLabel"></div>
+      <button class="icon-btn" id="nextM" type="button" aria-label="Next month" style="transform:scaleX(-1)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button>
+    </div>
+    <div class="dow" aria-hidden="true"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>
+    <div class="cal" id="cal"></div>
+    <div class="legend">
+      <span><i style="background:hsl(142 55% 26% / .75);border-color:hsl(142 62% 52%)"></i>1 or more malas</span>
+      <span><i style="background:hsl(0 58% 30% / .65);border-color:hsl(0 72% 62%)"></i>No mala</span>
+      <span><i style="box-shadow:0 0 0 2px var(--gold)"></i>Today, open until midnight</span>
+    </div>
+    <div class="daycard" id="daycard"></div>
+    </div>
+    <div id="viewList" class="viewbox" hidden></div>
+  </section>
+
+  <section class="login" id="login" aria-label="Log in" hidden>
+    <div class="hero">
+      <div class="om" aria-hidden="true">ॐ</div>
+      <h1>Radhe Radhe 🙏</h1>
+      <div class="men" style="margin:0 auto">Choose who is chanting, or add a new name.</div>
+    </div>
+    <div class="field" id="ulistBox">
+      <span class="label">Existing users on this phone</span>
+      <div class="ulist" id="ulist"></div>
+    </div>
+    <form class="field" id="newForm" autocomplete="off">
+      <label class="label" for="newName" id="newLabel">Add a new user</label>
+      <input id="newName" class="input" type="text" maxlength="24" placeholder="Your name">
+      <button class="btn primary" type="submit">Continue</button>
+    </form>
+    <div class="men" style="margin:0 auto;text-align:center">Each user keeps their own counts and calendar on this phone.</div>
+  </section>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+    <span class="ti" id="toastIcon"></span>
+    <div class="tm" id="toastMsg"></div>
+  </div>
+
+  <section class="sheet" id="sheetMantra" role="dialog" aria-modal="true" aria-label="Choose mantra" hidden>
+    <div class="sheethead"><h2>Choose mantra</h2><button class="btn" type="button" data-close>Close</button></div>
+    <div>
+      <div class="label" style="margin-bottom:6px">Deity</div>
+      <div class="chips" id="chips" role="group" aria-label="Deity"></div>
+    </div>
+    <div class="field">
+      <label class="label" for="pick">Mantra</label>
+      <select id="pick" class="pick"></select>
+    </div>
+    <div class="field">
+      <label class="label" for="mine">Or write or speak your own</label>
+      <textarea id="mine" class="txt" placeholder="Type your mantra here, in any script…" maxlength="300"></textarea>
+      <div class="row">
+        <button id="mic" class="btn" type="button" hidden>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
+          <span id="micLabel">Speak</span>
+        </button>
+        <select id="lang" class="pick" style="width:auto" aria-label="Speaking language" hidden>
+          <option value="hi-IN">Hindi or Sanskrit</option>
+          <option value="en-IN">English</option>
+        </select>
+        <button id="clearMine" class="btn" type="button" hidden>Use a listed mantra</button>
+      </div>
+    </div>
+    <button class="btn primary" type="button" data-close>Start chanting</button>
+  </section>
+
+  <section class="sheet" id="sheetSet" role="dialog" aria-modal="true" aria-label="Settings" hidden>
+    <div class="sheethead"><h2>Settings</h2><button class="btn" type="button" data-close>Close</button></div>
+    <div class="field">
+      <span class="label">Signed in as</span>
+      <div class="row" style="align-items:center;justify-content:space-between">
+        <span id="setUser" style="color:var(--cream);font-family:var(--font-serif);font-size:1.2rem;overflow-wrap:anywhere"></span>
+        <button id="logoutBtn" class="btn" type="button">Log out</button>
+      </div>
+    </div>
+    <label class="btn goal">Rounds to chant each day <input id="goal" type="number" min="1" max="108" value="3" inputmode="numeric"></label>
+    <div class="field">
+      <span class="label">Notifications</span>
+      <button id="notifBtn" class="btn" type="button">Show progress in notifications</button>
+      <div class="men" id="notifNote" style="text-align:left"></div>
+    </div>
+    <div class="field">
+      <span class="label">Daily reminder</span>
+      <button id="remBtn" class="btn" type="button"></button>
+      <div class="row" style="align-items:center">
+        <label class="men" for="remHours" style="margin:0">Remind me every</label>
+        <select id="remHours" class="pick" style="width:auto">
+          <option value="2">2 hours</option><option value="3">3 hours</option><option value="5">5 hours</option><option value="8">8 hours</option>
+        </select>
+      </div>
+      <div class="men" id="remNote" style="text-align:left"></div>
+    </div>
+    <div class="field" id="installBox">
+      <span class="label">Home screen</span>
+      <button id="installBtn" class="btn" type="button" hidden>Add to home screen</button>
+      <div class="men" id="installNote" style="text-align:left"></div>
+    </div>
+    <div class="field">
+      <span class="label">Bottom space</span>
+      <button id="padBtn" class="btn" type="button"></button>
+      <div class="men" style="text-align:left">Keeps the bottom buttons clear of the Netlify badge.</div>
+      <div class="men" id="fileNote" style="text-align:left"></div>
+    </div>
+    <button id="reset" class="btn" type="button">Start over for this mantra</button>
+    <button class="btn primary" type="button" data-close>Done</button>
+  </section>
+</div>
+
+<script>
+(function () {
+  var MALA = 108;
+  var $ = function (id) { return document.getElementById(id); };
+
+  // Emblems are drawn as simple line symbols in the deity's colour.
+  function spokes(n, r1, r2, step) {
+    var s = "";
+    for (var k = 0; k < n; k++) {
+      var a = (k * 360 / n) * Math.PI / 180, c = Math.cos(a), si = Math.sin(a);
+      var rr2 = (step && k % 2) ? r2 - 6 : r2;
+      s += '<path d="M' + (50 + r1 * c).toFixed(1) + ' ' + (50 + r1 * si).toFixed(1) + 'L' + (50 + rr2 * c).toFixed(1) + ' ' + (50 + rr2 * si).toFixed(1) + '"/>';
+    }
+    return s;
+  }
+  var EMB = {
+    om: '<text x="50" y="70" text-anchor="middle" font-size="66" fill="currentColor" stroke="none" style="font-family:var(--font-display)">ॐ</text>',
+    shiva: '<path d="M50 90V14"/><path d="M50 6l-6 12h12z" fill="currentColor"/><path d="M30 22v14q0 14 20 14t20-14V22"/><path d="M30 14l-4 10h8zM70 14l-4 10h8z" fill="currentColor"/><path d="M30 66h40M34 74h32M38 82h24"/>',
+    ganesha: '<path d="M50 14C40 30 28 44 28 62c0 16 10 26 22 26s22-10 22-26C72 44 60 30 50 14z"/><path d="M36 70q14 10 28 0M33 58q17 12 34 0M40 46q10 6 20 0"/><circle cx="50" cy="12" r="3" fill="currentColor"/>',
+    vishnu: '<circle cx="50" cy="50" r="28"/><circle cx="50" cy="50" r="7"/>' + spokes(8, 7, 28) + '<g stroke-width="4">' + spokes(16, 28, 40, true) + '</g>',
+    krishna: '<g transform="rotate(-35 50 50)"><rect x="10" y="46" width="80" height="8" rx="4"/><circle cx="38" cy="50" r="1.5"/><circle cx="48" cy="50" r="1.5"/><circle cx="58" cy="50" r="1.5"/><circle cx="68" cy="50" r="1.5"/></g><ellipse cx="28" cy="28" rx="10" ry="15" transform="rotate(25 28 28)"/><circle cx="28" cy="28" r="4"/><path d="M33 42l6 12"/>',
+    rama: '<path d="M32 10Q90 50 32 90"/><path d="M32 10V90" stroke-width="1.5"/><path d="M12 50h66"/><path d="M84 50l-12-6v12z" fill="currentColor"/><path d="M12 50l-5-5M12 50l-5 5M20 50l-5-5M20 50l-5 5"/>',
+    hanuman: '<circle cx="50" cy="28" r="19"/><path d="M33 20q17 8 34 0M31 32q19 8 38 0"/><rect x="45" y="47" width="10" height="38" rx="4"/><circle cx="50" cy="90" r="3" fill="currentColor"/>',
+    lakshmi: '<g>' + [-60, -30, 0, 30, 60].map(function (a) { return '<ellipse cx="50" cy="52" rx="9" ry="24" transform="rotate(' + a + ' 50 80)"/>'; }).join("") + '</g><path d="M22 84q28 12 56 0"/>',
+    durga: '<polygon points="50,12 88,76 12,76"/><polygon points="12,30 88,30 50,94"/><circle cx="50" cy="52" r="4" fill="currentColor"/>',
+    saraswati: '<g transform="rotate(-40 50 50)"><ellipse cx="22" cy="50" rx="15" ry="11"/><path d="M37 50h50" stroke-width="5"/><circle cx="84" cy="50" r="6"/><path d="M37 46h44M37 54h44" stroke-width="1.5"/></g>',
+    surya: '<circle cx="50" cy="50" r="15"/>' + spokes(12, 24, 40, true)
+  };
+  function emblem(id, size) {
+    return '<svg viewBox="0 0 100 100" width="' + size + '" height="' + size + '" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + EMB[id] + '</svg>';
+  }
+
+  var D = [
+    { id: "shiva", emb: "shiva", name: "Shiva", dev: "शिव", hue: 215, kw: ["शिव", "महादेव", "रुद्र", "शंकर", "shiv", "mahadev", "rudra", "shankar", "bholenath"], m: [
+      { t: "ॐ नमः शिवाय", tr: "Om Namah Shivaya", en: "I bow to Shiva." },
+      { t: "ॐ त्र्यम्बकं यजामहे सुगन्धिं पुष्टिवर्धनम् ।\nउर्वारुकमिव बन्धनान्मृत्योर्मुक्षीय माऽमृतात् ॥", tr: "Om Tryambakam yajamahe sugandhim pushtivardhanam, urvarukamiva bandhanan mrityor mukshiya mamritat", en: "We worship the three-eyed Lord who nourishes all. As a ripe cucumber parts from its vine, may we be freed from death toward immortality.", long: 1 },
+      { t: "ॐ नमो भगवते रुद्राय", tr: "Om Namo Bhagavate Rudraya", en: "Salutations to Lord Rudra." },
+      { t: "ॐ तत्पुरुषाय विद्महे महादेवाय धीमहि ।\nतन्नो रुद्रः प्रचोदयात् ॥", tr: "Om Tatpurushaya vidmahe, Mahadevaya dhimahi, tanno Rudrah prachodayat", en: "May we know the supreme being, meditate on Mahadeva, and may Rudra guide us.", long: 1 },
+      { t: "हर हर महादेव", tr: "Har Har Mahadev", en: "Glory to Mahadev." }
+    ]},
+    { id: "ganesha", emb: "ganesha", name: "Ganesha", dev: "गणेश", hue: 30, kw: ["गणेश", "गणपति", "गजानन", "ganesh", "ganapati", "ganpati", "gajanan"], m: [
+      { t: "ॐ गं गणपतये नमः", tr: "Om Gam Ganapataye Namah", en: "Salutations to Lord Ganapati, remover of obstacles." },
+      { t: "ॐ श्री गणेशाय नमः", tr: "Om Shri Ganeshaya Namah", en: "Salutations to Shri Ganesha." },
+      { t: "वक्रतुण्ड महाकाय सूर्यकोटि समप्रभ ।\nनिर्विघ्नं कुरु मे देव सर्वकार्येषु सर्वदा ॥", tr: "Vakratunda Mahakaya Suryakoti Samaprabha, Nirvighnam Kuru Me Deva Sarvakaryeshu Sarvada", en: "O Lord of curved trunk and mighty form, bright as a million suns, free all my undertakings from obstacles.", long: 1 },
+      { t: "ॐ एकदन्ताय विद्महे वक्रतुण्डाय धीमहि ।\nतन्नो दन्तिः प्रचोदयात् ॥", tr: "Om Ekadantaya vidmahe, Vakratundaya dhimahi, tanno Dantih prachodayat", en: "We know the one-tusked, we meditate on the curved-trunk one; may Danti inspire us.", long: 1 },
+      { t: "ॐ गजाननाय नमः", tr: "Om Gajananaya Namah", en: "Salutations to the elephant-faced Lord." }
+    ]},
+    { id: "vishnu", emb: "vishnu", name: "Vishnu", dev: "विष्णु", hue: 225, kw: ["विष्णु", "नारायण", "वासुदेव", "vishnu", "narayan", "vasudev"], m: [
+      { t: "ॐ नमो नारायणाय", tr: "Om Namo Narayanaya", en: "I bow to Narayana." },
+      { t: "ॐ नमो भगवते वासुदेवाय", tr: "Om Namo Bhagavate Vasudevaya", en: "Salutations to Lord Vasudeva." },
+      { t: "ॐ विष्णवे नमः", tr: "Om Vishnave Namah", en: "Salutations to Vishnu." },
+      { t: "ॐ नारायणाय विद्महे वासुदेवाय धीमहि ।\nतन्नो विष्णुः प्रचोदयात् ॥", tr: "Om Narayanaya vidmahe, Vasudevaya dhimahi, tanno Vishnuh prachodayat", en: "We know Narayana, we meditate on Vasudeva; may Vishnu guide us.", long: 1 },
+      { t: "शान्ताकारं भुजगशयनं पद्मनाभं सुरेशम्", tr: "Shantakaram bhujagashayanam padmanabham suresham", en: "Peaceful in form, resting on the serpent, lotus-naveled, Lord of the gods.", long: 1 }
+    ]},
+    { id: "krishna", emb: "krishna", name: "Krishna", dev: "कृष्ण", hue: 200, kw: ["कृष्ण", "krishna", "krsna", "govind", "gopal"], m: [
+      { t: "हरे कृष्ण हरे कृष्ण कृष्ण कृष्ण हरे हरे ।\nहरे राम हरे राम राम राम हरे हरे ॥", tr: "Hare Krishna Hare Krishna Krishna Krishna Hare Hare, Hare Rama Hare Rama Rama Rama Hare Hare", en: "The Hare Krishna maha-mantra.", long: 1 },
+      { t: "ॐ कृष्णाय नमः", tr: "Om Krishnaya Namah", en: "Salutations to Krishna." },
+      { t: "क्लीं कृष्णाय नमः", tr: "Klim Krishnaya Namah", en: "Seed sound klim, with salutations to Krishna." },
+      { t: "ॐ श्री कृष्णः शरणं मम", tr: "Om Shri Krishnah Sharanam Mama", en: "Krishna is my refuge." },
+      { t: "ॐ देवकीनन्दनाय विद्महे वासुदेवाय धीमहि ।\nतन्नः कृष्णः प्रचोदयात् ॥", tr: "Om Devakinandanaya vidmahe, Vasudevaya dhimahi, tannah Krishnah prachodayat", en: "We know Devaki's son, we meditate on Vasudeva's son; may Krishna inspire us.", long: 1 }
+    ]},
+    { id: "rama", emb: "rama", name: "Rama", dev: "राम", hue: 152, kw: ["राम", "सीता", "ram", "sita"], m: [
+      { t: "श्री राम जय राम जय जय राम", tr: "Shri Ram Jai Ram Jai Jai Ram", en: "Victory to Lord Rama." },
+      { t: "ॐ रामाय नमः", tr: "Om Ramaya Namah", en: "Salutations to Rama." },
+      { t: "राम रामेति रामेति रमे रामे मनोरमे ।\nसहस्रनाम तत्तुल्यं रामनाम वरानने ॥", tr: "Rama Rameti Rameti, rame rame manorame, sahasranama tattulyam Rama nama varanane", en: "Saying Rama's name once equals chanting the thousand names of Vishnu.", long: 1 },
+      { t: "ॐ दाशरथये विद्महे सीतावल्लभाय धीमहि ।\nतन्नो रामः प्रचोदयात् ॥", tr: "Om Dasharathaye vidmahe, Sitavallabhaya dhimahi, tanno Ramah prachodayat", en: "We know Dasharatha's son, we meditate on Sita's beloved; may Rama inspire us.", long: 1 },
+      { t: "श्री रामचन्द्राय नमः", tr: "Shri Ramachandraya Namah", en: "Salutations to Shri Ramachandra." }
+    ]},
+    { id: "hanuman", emb: "hanuman", name: "Hanuman", dev: "हनुमान", hue: 14, kw: ["हनुमान", "हनुमते", "आञ्जनेय", "hanuman", "bajrang", "anjaney"], m: [
+      { t: "ॐ हनुमते नमः", tr: "Om Hanumate Namah", en: "Salutations to Hanuman." },
+      { t: "ॐ श्री हनुमते नमः", tr: "Om Shri Hanumate Namah", en: "Salutations to Shri Hanuman." },
+      { t: "ॐ आञ्जनेयाय विद्महे वायुपुत्राय धीमहि ।\nतन्नो हनुमत् प्रचोदयात् ॥", tr: "Om Anjaneyaya vidmahe, Vayuputraya dhimahi, tanno Hanumat prachodayat", en: "We know Anjana's son, we meditate on the son of the wind; may Hanuman inspire us.", long: 1 },
+      { t: "मनोजवं मारुततुल्यवेगं जितेन्द्रियं बुद्धिमतां वरिष्ठम्", tr: "Manojavam marutatulyavegam jitendriyam buddhimatam varishtham", en: "Swift as the mind and wind, master of the senses, foremost among the wise.", long: 1 },
+      { t: "जय हनुमान ज्ञान गुन सागर", tr: "Jai Hanuman Gyan Gun Sagar", en: "Victory to Hanuman, ocean of wisdom and virtue." }
+    ]},
+    { id: "lakshmi", emb: "lakshmi", name: "Lakshmi", dev: "लक्ष्मी", hue: 335, kw: ["लक्ष्मी", "श्रीं", "lakshmi", "laxmi"], m: [
+      { t: "ॐ श्रीं महालक्ष्म्यै नमः", tr: "Om Shrim Mahalakshmyai Namah", en: "Salutations to Mahalakshmi." },
+      { t: "ॐ ह्रीं श्रीं लक्ष्मीभ्यो नमः", tr: "Om Hrim Shrim Lakshmibhyo Namah", en: "Salutations to Lakshmi, giver of prosperity." },
+      { t: "ॐ महालक्ष्म्यै च विद्महे विष्णुपत्न्यै च धीमहि ।\nतन्नो लक्ष्मीः प्रचोदयात् ॥", tr: "Om Mahalakshmyai cha vidmahe, Vishnupatnyai cha dhimahi, tanno Lakshmih prachodayat", en: "We know Mahalakshmi, we meditate on Vishnu's consort; may Lakshmi inspire us.", long: 1 },
+      { t: "ॐ श्रीं ह्रीं श्रीं कमले कमलालये प्रसीद प्रसीद ।\nॐ श्रीं ह्रीं श्रीं महालक्ष्म्यै नमः ॥", tr: "Om Shrim Hrim Shrim Kamale Kamalalaye prasida prasida, Om Shrim Hrim Shrim Mahalakshmyai Namah", en: "O lotus-seated Goddess, be gracious to us.", long: 1 },
+      { t: "ॐ लक्ष्म्यै नमः", tr: "Om Lakshmyai Namah", en: "Salutations to Lakshmi." }
+    ]},
+    { id: "durga", emb: "durga", name: "Durga", dev: "दुर्गा", hue: 358, kw: ["दुर्गा", "दुं", "चामुण्डा", "देवी", "माता", "durga", "chamunda", "mata"], m: [
+      { t: "ॐ दुं दुर्गायै नमः", tr: "Om Dum Durgayai Namah", en: "Salutations to Goddess Durga." },
+      { t: "ॐ ऐं ह्रीं क्लीं चामुण्डायै विच्चे", tr: "Om Aim Hrim Klim Chamundayai Vicche", en: "The nine-syllable Navarna mantra to the Divine Mother." },
+      { t: "या देवी सर्वभूतेषु शक्तिरूपेण संस्थिता ।\nनमस्तस्यै नमस्तस्यै नमस्तस्यै नमो नमः ॥", tr: "Ya Devi sarvabhuteshu shaktirupena samsthita, namastasyai namastasyai namastasyai namo namah", en: "To the Goddess who dwells in all beings as power, I bow again and again.", long: 1 },
+      { t: "सर्वमङ्गलमाङ्गल्ये शिवे सर्वार्थसाधिके ।\nशरण्ये त्र्यम्बके गौरि नारायणि नमोऽस्तु ते ॥", tr: "Sarvamangala mangalye shive sarvartha sadhike, sharanye tryambake gauri narayani namostu te", en: "O auspicious one, fulfiller of all aims, refuge of all, I bow to you.", long: 1 },
+      { t: "जय माता दी", tr: "Jai Mata Di", en: "Victory to the Mother." }
+    ]},
+    { id: "saraswati", emb: "saraswati", name: "Saraswati", dev: "सरस्वती", hue: 190, kw: ["सरस्वती", "saraswati", "sarasvati"], m: [
+      { t: "ॐ ऐं सरस्वत्यै नमः", tr: "Om Aim Saraswatyai Namah", en: "Salutations to Saraswati, goddess of learning." },
+      { t: "सरस्वति नमस्तुभ्यं वरदे कामरूपिणि ।\nविद्यारम्भं करिष्यामि सिद्धिर्भवतु मे सदा ॥", tr: "Saraswati namastubhyam varade kamarupini, vidyarambham karishyami siddhir bhavatu me sada", en: "O Saraswati, giver of boons, I bow to you. As I begin my studies, may I always succeed.", long: 1 },
+      { t: "ॐ वाग्देव्यै च विद्महे कामराजाय धीमहि ।\nतन्नो देवी प्रचोदयात् ॥", tr: "Om Vagdevyai cha vidmahe, Kamarajaya dhimahi, tanno Devi prachodayat", en: "We know the goddess of speech and meditate on the lord of desire; may the Goddess inspire us.", long: 1 },
+      { t: "ॐ ऐं ह्रीं श्रीं वाग्देव्यै सरस्वत्यै नमः", tr: "Om Aim Hrim Shrim Vagdevyai Saraswatyai Namah", en: "Salutations to Vagdevi Saraswati." }
+    ]},
+    { id: "surya", emb: "surya", name: "Surya", dev: "सूर्य", hue: 42, kw: ["सूर्य", "भास्कर", "आदित्य", "surya", "bhaskar", "aditya"], m: [
+      { t: "ॐ सूर्याय नमः", tr: "Om Suryaya Namah", en: "Salutations to the Sun." },
+      { t: "ॐ घृणिः सूर्याय नमः", tr: "Om Ghrinih Suryaya Namah", en: "Salutations to Surya, the radiant one." },
+      { t: "ॐ भास्कराय विद्महे महद्द्युतिकराय धीमहि ।\nतन्नो आदित्यः प्रचोदयात् ॥", tr: "Om Bhaskaraya vidmahe, Mahadyutikaraya dhimahi, tanno Adityah prachodayat", en: "We know the maker of light, we meditate on the great radiance; may Aditya inspire us.", long: 1 },
+      { t: "ॐ आदित्याय नमः", tr: "Om Adityaya Namah", en: "Salutations to Aditya, son of Aditi." }
+    ]},
+    { id: "om", emb: "om", name: "Om and Gayatri", dev: "ॐ", hue: 28, kw: [], m: [
+      { t: "ॐ", tr: "Om", en: "The primordial sound." },
+      { t: "ॐ भूर्भुवः स्वः ।\nतत्सवितुर्वरेण्यं ।\nभर्गो देवस्य धीमहि ।\nधियो यो नः प्रचोदयात् ॥", tr: "Om Bhur Bhuvah Svah, tat savitur varenyam, bhargo devasya dhimahi, dhiyo yo nah prachodayat", en: "We meditate on the radiant glory of the divine Sun; may it inspire our minds.", long: 1 },
+      { t: "ॐ शान्तिः शान्तिः शान्तिः", tr: "Om Shantih Shantih Shantih", en: "Peace, peace, peace." },
+      { t: "ॐ सर्वे भवन्तु सुखिनः सर्वे सन्तु निरामयाः", tr: "Om Sarve bhavantu sukhinah, sarve santu niramayah", en: "May all be happy, may all be free from illness.", long: 1 },
+      { t: "ॐ असतो मा सद्गमय ।\nतमसो मा ज्योतिर्गमय ।\nमृत्योर्मा अमृतं गमय ॥", tr: "Om Asato ma sad gamaya, tamaso ma jyotir gamaya, mrityor ma amritam gamaya", en: "Lead me from untruth to truth, from darkness to light, from death to immortality.", long: 1 }
+    ]}
+  ];
+  var byId = {}; D.forEach(function (d) { byId[d.id] = d; });
+  // Order for matching words typed in a custom mantra: specific names first.
+  var MATCH = ["hanuman", "krishna", "rama", "ganesha", "shiva", "vishnu", "lakshmi", "saraswati", "surya", "durga"];
+
+  function fresh() { return { deity: "shiva", mi: 0, custom: "", goal: 3, counts: {}, today: "", act: {}, resume: {}, seen: 0, notify: false, remind: { on: false, hours: 5 }, starts: {}, log: [], days: {} }; }
+  var uid = null, state = fresh(), users = [];
+  try { users = JSON.parse(localStorage.getItem("mala-users") || "[]"); if (!Array.isArray(users)) users = []; } catch (e) { users = []; }
+  function saveUsers() { try { localStorage.setItem("mala-users", JSON.stringify(users)); } catch (e) {} }
+  function loadUser(id) {
+    var st = fresh();
+    try {
+      var sv = JSON.parse(localStorage.getItem("mala-data-" + id) || "null");
+      if (sv && byId[sv.deity]) { for (var k in st) { if (sv[k] !== undefined) st[k] = sv[k]; } }
+    } catch (e) {}
+    return st;
+  }
+  function save() { if (!uid) return; try { localStorage.setItem("mala-data-" + uid, JSON.stringify(state)); } catch (e) {} }
+  function userName() { for (var i = 0; i < users.length; i++) if (users[i].id === uid) return users[i].name; return ""; }
+
+  function isCustom() { return state.custom.trim().length > 0; }
+  function key() { return isCustom() ? "custom" : state.deity + ":" + state.mi; }
+  function total() { return state.counts[key()] || 0; }
+  function target() { return state.goal * MALA; }
+
+  // Bead ring
+  var NS = "http://www.w3.org/2000/svg", R = 170, beads = [];
+  var g = $("beads");
+  for (var i = 0; i < MALA; i++) {
+    var a = (-90 + (i + 1) * 360 / (MALA + 1.6)) * Math.PI / 180;
+    var c = document.createElementNS(NS, "circle");
+    c.setAttribute("cx", 200 + R * Math.cos(a)); c.setAttribute("cy", 200 + R * Math.sin(a));
+    c.setAttribute("r", 5.4); c.setAttribute("class", "bead");
+    g.appendChild(c); beads.push(c);
+  }
+  var tas = document.createElementNS(NS, "path");
+  tas.setAttribute("d", "M200 38L194 14M200 38L200 10M200 38L206 14");
+  tas.setAttribute("class", "tassel"); tas.setAttribute("stroke-width", "2"); tas.setAttribute("stroke-linecap", "round"); tas.setAttribute("fill", "none");
+  g.appendChild(tas);
+  var gu = document.createElementNS(NS, "circle");
+  gu.setAttribute("cx", 200); gu.setAttribute("cy", 30); gu.setAttribute("r", 9); gu.setAttribute("class", "guru");
+  g.appendChild(gu);
+
+  // Lotus mandala behind the beads
+  (function () {
+    var m = $("mandala"), h = "";
+    for (var k = 0; k < 12; k++) h += '<ellipse cx="200" cy="128" rx="20" ry="52" transform="rotate(' + (k * 30) + ' 200 200)"/>';
+    for (var k2 = 0; k2 < 12; k2++) h += '<ellipse cx="200" cy="156" rx="12" ry="32" transform="rotate(' + (k2 * 30 + 15) + ' 200 200)"/>';
+    h += '<circle cx="200" cy="200" r="112"/><circle cx="200" cy="200" r="150" stroke-dasharray="2 7"/><circle cx="200" cy="200" r="40"/>';
+    m.innerHTML = h;
+  })();
+
+  // Deity chips
+  var chips = $("chips");
+  D.forEach(function (d) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.dataset.id = d.id; b.style.setProperty("--ch", d.hue);
+    b.innerHTML = emblem(d.emb, 20);
+    var s = document.createElement("span"); s.textContent = d.name; b.appendChild(s);
+    b.addEventListener("click", function () { state.deity = d.id; state.mi = 0; setCustom(""); save(); render(); toast("✓", d.name, mantraName()); });
+    chips.appendChild(b);
+  });
+
+  function setCustom(v) { state.custom = v; $("mine").value = v; }
+
+  function detect(text) {
+    var t = text.toLowerCase();
+    for (var i = 0; i < MATCH.length; i++) {
+      var d = byId[MATCH[i]];
+      for (var j = 0; j < d.kw.length; j++) if (t.indexOf(d.kw[j]) !== -1) return d.id;
+    }
+    return null;
+  }
+
+  function renderMantra() {
+    var d = byId[state.deity];
+    document.documentElement.style.setProperty("--h", d.hue);
+    $("halo").innerHTML = emblem(d.emb, 54);
+    $("deityName").innerHTML = "";
+    $("deityName").textContent = d.dev + " ";
+    var sm = document.createElement("small"); sm.textContent = d.name; $("deityName").appendChild(sm);
+    var mt = $("mText"), tr = $("mTr"), en = $("mEn");
+    if (isCustom()) {
+      mt.textContent = state.custom.trim(); mt.className = "mtext" + (state.custom.length > 40 ? " long" : "");
+      tr.textContent = ""; en.textContent = "Your own mantra";
+    } else {
+      var m = d.m[state.mi] || d.m[0];
+      mt.textContent = m.t; mt.className = "mtext" + (m.long ? " long" : "");
+      tr.textContent = m.tr; en.textContent = m.en;
+    }
+    Array.prototype.forEach.call(chips.children, function (b) {
+      b.setAttribute("aria-pressed", b.dataset.id === d.id ? "true" : "false");
+    });
+    var sel = $("pick");
+    if (sel.dataset.deity !== d.id) {
+      sel.textContent = ""; sel.dataset.deity = d.id;
+      d.m.forEach(function (m, i) {
+        var o = document.createElement("option"); o.value = i;
+        o.textContent = m.tr.length > 52 ? m.tr.slice(0, 50) + "…" : m.tr; sel.appendChild(o);
+      });
+    }
+    sel.value = isCustom() ? "" : String(state.mi);
+    $("clearMine").hidden = !isCustom();
+  }
+
+  function renderCount() {
+    var done = Math.min(total(), target());
+    var complete = done >= target();
+    var inRound = complete ? MALA : done % MALA;
+    var roundsDone = Math.floor(done / MALA);
+    var round = complete ? state.goal : roundsDone + 1;
+    $("num").textContent = inRound;
+    $("sRound").textContent = round + "/" + state.goal;
+    $("sLeft").textContent = MALA - inRound;
+    $("sRoundsLeft").textContent = complete ? 0 : state.goal - roundsDone - (inRound > 0 ? 1 : 0);
+    for (var i = 0; i < MALA; i++) {
+      beads[i].setAttribute("class", "bead" + (i < inRound ? " on" : "") + (i === inRound - 1 && !complete ? " now" : ""));
+    }
+    var dots = $("dots"); dots.textContent = ""; dots.hidden = state.goal > 24;
+    for (var r = 0; r < state.goal; r++) {
+      var dd = document.createElement("span");
+      dd.className = "dot" + (r < roundsDone ? " done" : (r === roundsDone && !complete ? " cur" : ""));
+      dots.appendChild(dd);
+    }
+    $("total").textContent = done + " of " + target() + " chants";
+    $("cta").textContent = complete ? "Complete" : "Chant";
+    $("msg").textContent = complete ? "All " + state.goal + " rounds complete. May it bear fruit." :
+      (inRound === 0 && done > 0 ? "Round " + roundsDone + " complete. Begin round " + (roundsDone + 1) + "." : "");
+    $("goal").value = state.goal;
+    updateDay(); renderTimer();
+    if (window.malaNotify) window.malaNotify();
+  }
+
+  function render() {
+    renderMantra(); renderCount();
+    var cur = chips.querySelector('[aria-pressed="true"]');
+    if (cur && cur.scrollIntoView) { try { cur.scrollIntoView({ block: "nearest", inline: "center" }); } catch (e) {} }
+  }
+
+  function pad2(n) { return n < 10 ? "0" + n : "" + n; }
+  function dayKey(ts) { var d = new Date(ts); return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+  function fmtDur(ms) { var sec = Math.max(0, Math.round(ms / 1000)), mn = Math.floor(sec / 60); sec = sec % 60; return mn ? mn + " min " + sec + " s" : sec + " s"; }
+  function bump(n) {
+    if (!uid) return;
+    rollDay();
+    var cur = total(), t = Math.max(0, Math.min(target(), cur + n));
+    if (t === cur) return;
+    var now = Date.now(), k = key(), dk = dayKey(now);
+    if (n > 0) {
+      if (cur % MALA === 0) { state.starts[k] = now; state.act[k] = 0; state.resume[k] = now; }
+      else { if (!state.starts[k]) state.starts[k] = now; if (!state.resume[k]) state.resume[k] = now; }
+      state.days[dk] = (state.days[dk] || 0) + 1;
+    } else {
+      state.days[dk] = Math.max(0, (state.days[dk] || 0) - 1);
+      if (cur % MALA === 0) {
+        for (var i = state.log.length - 1; i >= 0; i--) {
+          if (state.log[i].k === k) { state.starts[k] = state.log[i].s; state.act[k] = state.log[i].a !== undefined ? state.log[i].a : state.log[i].e - state.log[i].s; state.resume[k] = now; state.log.splice(i, 1); break; }
+        }
+      }
+    }
+    state.counts[k] = t; state.seen = now;
+    var finished = n > 0 && t % MALA === 0, entry = null;
+    if (finished) {
+      entry = { s: state.starts[k] || now, e: now, a: elapsedMs(k, now), k: k, m: mantraName(), d: state.deity };
+      state.log.push(entry); delete state.starts[k]; delete state.act[k]; delete state.resume[k];
+    }
+    save(); renderCount();
+    if (finished || (n < 0 && cur % MALA === 0)) syncReminder();
+    try { if (navigator.vibrate) navigator.vibrate(finished ? [60, 40, 60] : 8); } catch (e) {}
+    if (finished) {
+      var dur = fmtDur(entry.a), today = 0;
+      state.log.forEach(function (x) { if (dayKey(x.e) === dk) today++; });
+      if (t >= target()) toast("🙏", "All " + state.goal + " rounds complete", "Radhe Radhe, " + userName() + " · last mala took " + dur);
+      else toast("✓", "Mala " + today + " done today", "Took " + dur + " · Radhe Radhe");
+      if (window.malaRoundNote) window.malaRoundNote();
+    }
+  }
+  $("tap").addEventListener("click", function () {
+    var t = $("tap"); t.classList.remove("pulse"); void t.offsetWidth; t.classList.add("pulse");
+    bump(1);
+  });
+  $("undo").addEventListener("click", function () { bump(-1); });
+
+  var armed = false, timer;
+  $("reset").addEventListener("click", function () {
+    var b = $("reset");
+    if (!armed) {
+      armed = true; b.textContent = "Tap again to confirm"; b.classList.add("confirm");
+      timer = setTimeout(function () { armed = false; b.textContent = "Start over for this mantra"; b.classList.remove("confirm"); }, 3000);
+      return;
+    }
+    clearTimeout(timer); armed = false; b.textContent = "Start over for this mantra"; b.classList.remove("confirm");
+    delete state.starts[key()]; delete state.act[key()]; delete state.resume[key()]; state.counts[key()] = 0; save(); renderCount(); toast("✓", "Counter reset", "For this mantra only. Your calendar is kept.");
+  });
+  $("goal").addEventListener("change", function () {
+    state.goal = Math.max(1, Math.min(108, parseInt(this.value, 10) || 1)); save(); renderCount(); toast("✓", "Rounds set to " + state.goal);
+  });
+
+  $("pick").addEventListener("change", function () {
+    state.mi = parseInt(this.value, 10) || 0; setCustom(""); save(); render(); toast("✓", "Mantra set", mantraName());
+  });
+
+  function applyCustom() {
+    var v = $("mine").value; state.custom = v;
+    if (v.trim()) { var id = detect(v); if (id) state.deity = id; }
+    save(); render();
+  }
+  $("mine").addEventListener("input", applyCustom);
+  $("clearMine").addEventListener("click", function () { setCustom(""); save(); render(); });
+
+  document.addEventListener("keydown", function (e) {
+    var tag = e.target && e.target.tagName;
+    if (!$("login").hidden) return;
+    if (e.code === "Escape") { closeSheets(); return; }
+    if (!$("scrim").hidden) return;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "BUTTON") return;
+    if (e.code === "Space") { e.preventDefault(); bump(1); }
+  });
+
+  // Bottom sheets
+  function closeSheets() { $("sheetMantra").hidden = true; $("sheetSet").hidden = true; $("sheetProg").hidden = true; $("scrim").hidden = true; }
+  function openSheet(id) {
+    closeSheets(); $(id).hidden = false; $("scrim").hidden = false;
+    var cur = chips.querySelector('[aria-pressed="true"]');
+    if (id === "sheetMantra" && cur) { try { cur.scrollIntoView({ block: "nearest", inline: "center" }); } catch (e) {} }
+  }
+  $("tabMantra").addEventListener("click", function () { openSheet("sheetMantra"); });
+  $("tabSet").addEventListener("click", function () { openSheet("sheetSet"); });
+  $("scrim").addEventListener("click", closeSheets);
+  Array.prototype.forEach.call(document.querySelectorAll("[data-close]"), function (b) { b.addEventListener("click", closeSheets); });
+
+  // Speaking, using the browser's own speech recognition where it exists.
+  var listening = false, base = "", rec = null;
+  function setMic(on) { listening = on; $("micLabel").textContent = on ? "Listening… tap to stop" : "Speak"; $("mic").classList.toggle("live", on); }
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SR) {
+    $("mic").hidden = false; $("lang").hidden = false;
+    $("mic").addEventListener("click", function () {
+      if (listening && rec) { rec.stop(); return; }
+      base = $("mine").value.trim();
+      rec = new SR(); rec.lang = $("lang").value; rec.interimResults = true; rec.continuous = true;
+      rec.onstart = function () { setMic(true); };
+      rec.onend = function () { setMic(false); };
+      rec.onerror = function () { setMic(false); };
+      rec.onresult = function (e) {
+        var fin = "", interim = "";
+        for (var i = e.resultIndex; i < e.results.length; i++) {
+          if (e.results[i].isFinal) fin += e.results[i][0].transcript + " "; else interim += e.results[i][0].transcript;
+        }
+        if (fin) base = (base + " " + fin).trim();
+        $("mine").value = (base + " " + interim).trim(); applyCustom();
+      };
+      try { rec.start(); } catch (err) { setMic(false); }
+    });
+  }
+
+  // Progress notifications: one quiet notification that updates as you count, plus one when a round ends.
+  var noteTimer;
+  var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  var standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone;
+  var notifOK = ("Notification" in window) && ("serviceWorker" in navigator);
+  function figures() {
+    var done = Math.min(total(), target()), complete = done >= target();
+    var inRound = complete ? MALA : done % MALA, roundsDone = Math.floor(done / MALA);
+    return { done: done, complete: complete, inRound: inRound, roundsDone: roundsDone,
+      round: complete ? state.goal : roundsDone + 1, left: MALA - inRound,
+      roundsLeft: complete ? 0 : state.goal - roundsDone - (inRound > 0 ? 1 : 0) };
+  }
+  function mantraName() {
+    if (isCustom()) return state.custom.trim().split("\n")[0].slice(0, 40);
+    var d = byId[state.deity]; return d.m[state.mi].tr.split(",")[0].slice(0, 40);
+  }
+  function showNote(tag, title, opts) {
+    if (!notifOK || Notification.permission !== "granted") return;
+    navigator.serviceWorker.ready.then(function (r) {
+      opts.tag = tag; opts.icon = "icon-192.png"; opts.badge = "icon-192.png";
+      return r.showNotification(title, opts);
+    }).catch(function () {});
+  }
+  function progressNote() {
+    if (!uid || !state.notify) return;
+    var f = figures();
+    showNote("mala-progress", mantraName(), {
+      body: f.complete ? "All " + state.goal + " rounds complete. " + f.done + " chants done." :
+        f.done + " of " + target() + " done · round " + f.round + " of " + state.goal + "\n" + f.left + " left in this round · " + f.roundsLeft + " more rounds",
+      silent: true, requireInteraction: true
+    });
+  }
+  window.malaNotify = function () { clearTimeout(noteTimer); noteTimer = setTimeout(progressNote, 350); };
+  window.malaRoundNote = function () {
+    if (!state.notify) return;
+    var f = figures();
+    showNote("mala-round", f.complete ? "All " + state.goal + " rounds complete" : "Round " + f.roundsDone + " complete",
+      { body: f.complete ? "May it bear fruit." : "Begin round " + (f.roundsDone + 1) + " of " + state.goal + ".", vibrate: [80, 50, 80] });
+  };
+  function notifUI() {
+    var btn = $("notifBtn"), note = $("notifNote");
+    btn.textContent = (state.notify && ("Notification" in window) && Notification.permission !== "denied") ? "Turn off progress notification" : "Show progress in notifications";
+    var msg = "Shows chants done and chants remaining, and updates as you count.";
+    if (!notifOK) msg = "This browser does not support notifications.";
+    else if (Notification.permission === "denied") msg = "Notifications are blocked. Allow them for this app in your phone or browser settings.";
+    else if (isIOS && !standalone) msg = "On iPhone, add the app to your home screen first, then open it from there to allow notifications.";
+    note.textContent = msg;
+  }
+  $("notifBtn").addEventListener("click", function () {
+    if (!notifOK) { notifUI(); return; }
+    if (state.notify && Notification.permission === "granted") {
+      state.notify = false; save(); notifUI(); toast("✓", "Progress notification off");
+      navigator.serviceWorker.ready.then(function (r) { return r.getNotifications({ tag: "mala-progress" }); })
+        .then(function (list) { list.forEach(function (n) { n.close(); }); }).catch(function () {});
+      return;
+    }
+    Notification.requestPermission().then(function (p) {
+      if (p === "granted") { state.notify = true; save(); progressNote(); toast("✓", "Progress notification on", "Done and remaining show in your notifications."); }
+      notifUI();
+    });
+  });
+  notifUI();
+
+  // Install to home screen
+  var deferred = null;
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); deferred = e; $("installBtn").hidden = false; $("installNote").textContent = ""; });
+  window.addEventListener("appinstalled", function () { $("installBox").hidden = true; toast("🙏", "App added to your home screen", "Radhe Radhe"); });
+  $("installBtn").addEventListener("click", function () {
+    if (!deferred) return; deferred.prompt(); deferred = null; $("installBtn").hidden = true;
+  });
+  if (standalone) $("installBox").hidden = true;
+  else $("installNote").textContent = isIOS ? "On iPhone: tap the Share button, then Add to Home Screen." : "Use your browser menu and choose Install app or Add to Home screen.";
+
+  if ("serviceWorker" in navigator) { window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); }); }
+
+  // ---- Toast: 3 seconds, swipe to dismiss ----
+  var toastTimer, sx = 0, sy = 0, dx = 0, dy = 0, dragging = false;
+  function hideToast() {
+    var t = $("toast"); clearTimeout(toastTimer); t.classList.add("out");
+    setTimeout(function () { if (t.classList.contains("out")) { t.hidden = true; t.classList.remove("out"); t.style.transform = ""; t.style.opacity = ""; } }, 210);
+  }
+  function toast(icon, msg, sub) {
+    var t = $("toast"); clearTimeout(toastTimer);
+    var ic = $("toastIcon"); ic.textContent = icon; ic.className = "ti" + (icon === "✓" ? " ok" : "");
+    var tm = $("toastMsg"); tm.textContent = msg;
+    if (sub) { var sm = document.createElement("small"); sm.textContent = sub; tm.appendChild(sm); }
+    t.className = "toast"; t.style.transform = ""; t.style.opacity = ""; t.style.transition = ""; t.hidden = false;
+    void t.offsetWidth;
+    toastTimer = setTimeout(hideToast, 3000);
+  }
+  (function () {
+    var t = $("toast");
+    t.addEventListener("pointerdown", function (e) { dragging = true; sx = e.clientX; sy = e.clientY; dx = 0; dy = 0; clearTimeout(toastTimer); t.style.transition = "none"; try { t.setPointerCapture(e.pointerId); } catch (x) {} });
+    t.addEventListener("pointermove", function (e) {
+      if (!dragging) return;
+      dx = e.clientX - sx; dy = Math.min(0, e.clientY - sy);
+      t.style.transform = "translate(" + dx + "px," + dy + "px)";
+      t.style.opacity = String(1 - Math.min(1, Math.max(Math.abs(dx), Math.abs(dy)) / 180));
+    });
+    function end() {
+      if (!dragging) return; dragging = false; t.style.transition = "";
+      if (Math.abs(dx) > 70 || dy < -35) { t.classList.add("out"); t.style.transform = "translate(" + (dx * 3) + "px," + (dy * 3) + "px)"; setTimeout(function () { t.hidden = true; t.classList.remove("out"); t.style.transform = ""; t.style.opacity = ""; }, 210); }
+      else { t.style.transform = ""; t.style.opacity = ""; toastTimer = setTimeout(hideToast, 1500); }
+    }
+    t.addEventListener("pointerup", end); t.addEventListener("pointercancel", end);
+  })();
+
+  // ---- Login / log out ----
+  function initial(n) { return (n || "?").trim().charAt(0).toUpperCase() || "?"; }
+  function when(ts) { if (!ts) return ""; var d = new Date(ts); return d.toLocaleDateString(undefined, { day: "numeric", month: "short" }); }
+  function userStats(id) {
+    try { var sv = JSON.parse(localStorage.getItem("mala-data-" + id) || "null"); return sv && sv.log ? sv.log.length : 0; } catch (e) { return 0; }
+  }
+  function showLogin() {
+    var list = $("ulist"); list.textContent = "";
+    users.slice().sort(function (a, b) { return (b.last || 0) - (a.last || 0); }).forEach(function (u) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "urow";
+      var av = document.createElement("div"); av.className = "avatar"; av.textContent = initial(u.name);
+      var tx = document.createElement("div");
+      var nm = document.createElement("div"); nm.className = "nm"; nm.textContent = u.name;
+      var sm = document.createElement("small"); var n = userStats(u.id); sm.textContent = n + (n === 1 ? " mala" : " malas") + " so far · last opened " + when(u.last);
+      tx.appendChild(nm); tx.appendChild(sm);
+      var go = document.createElement("span"); go.className = "go"; go.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>';
+      b.appendChild(av); b.appendChild(tx); b.appendChild(go);
+      b.addEventListener("click", function () { enter(u.id); });
+      list.appendChild(b);
+    });
+    $("ulistBox").hidden = users.length === 0;
+    $("newLabel").textContent = users.length ? "Or add a new user" : "Your name";
+    $("newName").value = "";
+    $("login").hidden = false;
+  }
+  function enter(id) {
+    uid = id; state = loadUser(id); rollDay(true); closeGap();
+    save();
+    for (var i = 0; i < users.length; i++) if (users[i].id === id) users[i].last = Date.now();
+    saveUsers(); try { localStorage.setItem("mala-current", id); } catch (e) {}
+    $("login").hidden = true; closeSheets();
+    var nm = userName();
+    $("avatar").textContent = initial(nm); $("uname").textContent = nm; $("setUser").textContent = nm;
+    setCustom(state.custom || ""); render();
+    toast("🙏", "Radhe Radhe, " + nm, "Day " + dayNum(dayKey(Date.now())) + " · Happy chanting");
+    remUI(); syncReminder(); registerPeriodic();
+  }
+  $("newForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var name = $("newName").value.trim().replace(/\s+/g, " ");
+    if (!name) { $("newName").focus(); return; }
+    for (var i = 0; i < users.length; i++) { if (users[i].name.toLowerCase() === name.toLowerCase()) { enter(users[i].id); return; } }
+    var u = { id: "u" + Date.now().toString(36), name: name, created: Date.now(), last: Date.now() };
+    users.push(u); saveUsers(); enter(u.id);
+  });
+  $("logoutBtn").addEventListener("click", function () {
+    save();
+    try { navigator.serviceWorker.ready.then(function (r) { return r.getNotifications({ tag: "mala-progress" }); }).then(function (l) { l.forEach(function (n) { n.close(); }); }).catch(function () {}); } catch (e) {}
+    putReminder({ on: false }); unregisterPeriodic();
+    uid = null; state = fresh();
+    try { localStorage.removeItem("mala-current"); } catch (e) {}
+    closeSheets(); showLogin(); toast("🙏", "Logged out", "Radhe Radhe. See you again.");
+  });
+
+  // ---- Your progress: calendar ----
+  var viewY, viewM, selDay;
+  var MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  function timeStr(ts) { return new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
+  function dateTimeStr(ts) { return new Date(ts).toLocaleDateString(undefined, { day: "numeric", month: "short" }) + ", " + timeStr(ts); }
+  function malaCounts() { var c = {}; state.log.forEach(function (x) { var k = dayKey(x.e); c[k] = (c[k] || 0) + 1; }); return c; }
+  function renderProgress() {
+    var now = new Date(), todayK = dayKey(now.getTime());
+    if (viewY === undefined) { viewY = now.getFullYear(); viewM = now.getMonth(); selDay = todayK; }
+    var cnt = malaCounts(), joinK = "";
+    for (var i = 0; i < users.length; i++) if (users[i].id === uid) joinK = dayKey(users[i].created || Date.now());
+    // streak
+    var streak = 0, dd = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (!cnt[dayKey(dd.getTime())]) dd.setDate(dd.getDate() - 1);
+    while (cnt[dayKey(dd.getTime())]) { streak++; dd.setDate(dd.getDate() - 1); }
+    var first = new Date(viewY, viewM, 1), nDays = new Date(viewY, viewM + 1, 0).getDate();
+    var cal = $("cal"); cal.textContent = "";
+    for (var b = 0; b < first.getDay(); b++) { var bl = document.createElement("span"); bl.className = "day blank"; cal.appendChild(bl); }
+    var mMalas = 0, mDays = 0;
+    for (var d = 1; d <= nDays; d++) {
+      var k = viewY + "-" + pad2(viewM + 1) + "-" + pad2(d), c = cnt[k] || 0;
+      var cls = "day", label = d + " " + MON[viewM] + ", ";
+      if (k > todayK) { cls += " off"; label += "upcoming"; }
+      else if (c > 0) { cls += " green"; label += c + (c === 1 ? " mala" : " malas"); mMalas += c; mDays++; }
+      else if (k < joinK) { cls += " off"; label += "before you joined"; }
+      else if (k === todayK) { label += "no mala yet"; }
+      else { cls += " red"; label += "no mala"; }
+      if (k === todayK) cls += " today";
+      if (k === selDay) cls += " sel";
+      var btn = document.createElement("button"); btn.type = "button"; btn.className = cls; btn.textContent = d; btn.setAttribute("aria-label", label);
+      btn.addEventListener("click", (function (kk) { return function () { selDay = kk; renderProgress(); }; })(k));
+      cal.appendChild(btn);
+    }
+    $("monLabel").textContent = MON[viewM] + " " + viewY;
+    $("nextM").disabled = (viewY === now.getFullYear() && viewM === now.getMonth());
+    $("pStreak").textContent = streak; $("pMalas").textContent = mMalas; $("pDays").textContent = mDays;
+    renderDay(selDay, todayK, joinK, cnt);
+  }
+  function renderDay(k, todayK, joinK, cnt) {
+    var box = $("daycard"); box.textContent = "";
+    var p = k.split("-"), dt = new Date(+p[0], +p[1] - 1, +p[2]);
+    var h = document.createElement("h3"), dn = dayNum(k); h.textContent = (dn ? "Day " + dn + " · " : "") + dt.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }); box.appendChild(h);
+    var items = state.log.filter(function (x) { return dayKey(x.e) === k; }).sort(function (a, b2) { return a.e - b2.e; });
+    var chants = Math.max(state.days[k] || 0, items.length * MALA);
+    var sub = document.createElement("div"); sub.className = "sub";
+    if (!items.length) {
+      if (k > todayK) sub.textContent = "This day has not come yet.";
+      else if (k < joinK) sub.textContent = "You had not joined yet.";
+      else if (k === todayK) sub.textContent = "No mala yet today" + (chants ? " · " + chants + " chants so far" : "") + ". There is still time.";
+      else sub.textContent = "No mala this day" + (chants ? " · " + chants + " chants done" : "") + ".";
+      box.appendChild(sub); return;
+    }
+    var totalMs = 0; items.forEach(function (x) { totalMs += tookMs(x); });
+    sub.textContent = items.length + (items.length === 1 ? " mala" : " malas") + " · " + chants + " chants · " + fmtDur(totalMs) + " in total";
+    box.appendChild(sub);
+    buildSessions(box, items);
+  }
+  $("prevM").addEventListener("click", function () { viewM--; if (viewM < 0) { viewM = 11; viewY--; } renderProgress(); });
+  $("nextM").addEventListener("click", function () { viewM++; if (viewM > 11) { viewM = 0; viewY++; } renderProgress(); });
+  function openProgress(view) { var n = new Date(); viewY = n.getFullYear(); viewM = n.getMonth(); selDay = dayKey(n.getTime()); openSheet("sheetProg"); renderProgress(); setView(view); }
+  $("tabProg").addEventListener("click", function () { openProgress("cal"); });
+  $("dayPill").addEventListener("click", function () { listOpen[dayKey(Date.now())] = true; openProgress("list"); });
+  $("segCal").addEventListener("click", function () { setView("cal"); });
+  $("segList").addEventListener("click", function () { setView("list"); });
+
+  // ---- Keep bottom buttons clear of the Netlify badge; check install files ----
+  var padOn = /\.netlify\.app$/.test(location.hostname);
+  try { var pv = localStorage.getItem("mala-pad"); if (pv === "1") padOn = true; if (pv === "0") padOn = false; } catch (e) {}
+  function applyPad() { $("app").classList.toggle("padb", padOn); $("padBtn").textContent = "Space for Netlify badge: " + (padOn ? "On" : "Off"); }
+  $("padBtn").addEventListener("click", function () { padOn = !padOn; try { localStorage.setItem("mala-pad", padOn ? "1" : "0"); } catch (e) {} applyPad(); toast("✓", padOn ? "Space added at the bottom" : "Bottom space removed"); });
+  applyPad();
+  function checkFiles() {
+    if (location.protocol.indexOf("http") !== 0) return;
+    var need = ["manifest.webmanifest", "sw.js", "icon-192.png", "icon-512.png"], miss = [];
+    Promise.all(need.map(function (f) { return fetch(f, { cache: "no-store" }).then(function (r) { if (!r.ok) miss.push(f); }).catch(function () { miss.push(f); }); })).then(function () {
+      $("fileNote").textContent = miss.length ? "Install files missing on the server: " + miss.join(", ") + ". Upload the whole folder again." : "Install files found.";
+    });
+  }
+  $("tabSet").addEventListener("click", checkFiles);
+
+  // ---- Daily reminder: if no mala is done today, nudge every few hours (best effort) ----
+  function idbDo(mode, fn) {
+    return new Promise(function (res, rej) {
+      var r = indexedDB.open("mala-sw", 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore("kv"); };
+      r.onerror = function () { rej(r.error); };
+      r.onsuccess = function () {
+        var db = r.result, tx = db.transaction("kv", mode), out = fn(tx.objectStore("kv"));
+        tx.oncomplete = function () { db.close(); res(out && out.result); };
+        tx.onerror = function () { rej(tx.error); };
+      };
+    });
+  }
+  function lastMalaDay() { var best = 0; state.log.forEach(function (x) { if (x.e > best) best = x.e; }); return best ? dayKey(best) : ""; }
+  function putReminder(patch) {
+    if (!window.indexedDB) return Promise.resolve();
+    return idbDo("readonly", function (st) { return st.get("reminder"); }).then(function (old) {
+      var rec = Object.assign({}, old || {}, patch);
+      return idbDo("readwrite", function (st) { return st.put(rec, "reminder"); });
+    }).catch(function () {});
+  }
+  function syncReminder() {
+    if (!uid) return;
+    putReminder({ on: !!state.remind.on, name: userName(), hours: state.remind.hours, lastMala: lastMalaDay() });
+  }
+  var periodicOK = ("serviceWorker" in navigator) && ("PeriodicSyncManager" in window);
+  function registerPeriodic() {
+    if (!periodicOK || !uid || !state.remind.on) return;
+    navigator.serviceWorker.ready.then(function (r) { return r.periodicSync.register("mala-remind", { minInterval: state.remind.hours * 3600 * 1000 }); }).catch(function () {});
+  }
+  function unregisterPeriodic() {
+    if (!periodicOK) return;
+    navigator.serviceWorker.ready.then(function (r) { return r.periodicSync.unregister("mala-remind"); }).catch(function () {});
+  }
+  function remUI() {
+    var on = !!(state.remind && state.remind.on);
+    $("remBtn").textContent = on ? "Turn off reminder" : "Remind me if no mala today";
+    $("remHours").value = String(state.remind ? state.remind.hours : 5);
+    var msg = "Sends a gentle reminder only on days you have not finished a mala, between 6 am and 10 pm. Android decides when to check in the background, so it can arrive later than the hours you pick. It works best after you add the app to your home screen.";
+    if (!notifOK) { msg = "This browser does not support notifications."; $("remBtn").disabled = true; }
+    else if (isIOS) { msg = "iPhone does not allow background reminders for web apps. Use the Clock app alarm instead."; $("remBtn").disabled = true; }
+    else if (!periodicOK) { msg = "This browser cannot send background reminders. Use Chrome on Android with the app added to your home screen."; $("remBtn").disabled = true; }
+    else if (Notification.permission === "denied") msg = "Notifications are blocked. Allow them for this app in your phone settings.";
+    $("remNote").textContent = msg;
+  }
+  $("remBtn").addEventListener("click", function () {
+    if (state.remind.on) {
+      state.remind.on = false; save(); syncReminder(); unregisterPeriodic(); remUI(); toast("✓", "Reminder off"); return;
+    }
+    var go = (Notification.permission === "granted") ? Promise.resolve("granted") : Notification.requestPermission();
+    go.then(function (perm) {
+      if (perm === "granted") {
+        state.remind.on = true; save(); syncReminder(); registerPeriodic();
+        toast("✓", "Reminder on", "Every " + state.remind.hours + " hours if no mala today");
+      }
+      remUI();
+    });
+  });
+  $("remHours").addEventListener("change", function () {
+    state.remind.hours = parseInt(this.value, 10) || 5; save(); syncReminder(); registerPeriodic();
+    if (state.remind.on) toast("✓", "Reminder every " + state.remind.hours + " hours");
+  });
+
+  // ---- Day number and a fresh count every day ----
+  function dayNum(k) {
+    var u = null; for (var i = 0; i < users.length; i++) if (users[i].id === uid) u = users[i];
+    if (!u) return 0;
+    var p = k.split("-"), a = new Date(+p[0], +p[1] - 1, +p[2]), c = new Date(u.created || Date.now());
+    var b0 = new Date(c.getFullYear(), c.getMonth(), c.getDate());
+    var n = Math.round((a - b0) / 86400000) + 1;
+    return n > 0 ? n : 0;
+  }
+  function updateDay() {
+    if (!uid) return;
+    var tk = dayKey(Date.now()), done = state.log.some(function (x) { return dayKey(x.e) === tk; });
+    $("dayNum").textContent = "Day " + dayNum(tk);
+    $("dayPill").classList.toggle("done", done);
+  }
+  // At the start of each new day the round count goes back to 0. History stays in the calendar.
+  function rollDay(silent) {
+    if (!uid) return false;
+    var tk = dayKey(Date.now());
+    if (state.today === tk) return false;
+    var had = state.today !== "";
+    state.counts = {}; state.starts = {}; state.act = {}; state.resume = {}; state.today = tk; save();
+    if (had && !silent) { toast("🙏", "New day · Day " + dayNum(tk), "Your count starts fresh. Radhe Radhe, " + userName() + "."); }
+    return had;
+  }
+  setInterval(function () { if (uid && rollDay()) render(); }, 60000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && uid && rollDay()) render(); });
+
+  // ---- Mala timer: start time, pause, resume, restart ----
+  function elapsedMs(k, now) { return (state.act[k] || 0) + (state.resume[k] ? now - state.resume[k] : 0); }
+  function tookMs(x) { return x.a !== undefined ? x.a : x.e - x.s; }
+  function fmtClock(ms) { var sec = Math.floor(Math.max(0, ms) / 1000), h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60; return (h ? h + ":" + pad2(m) : pad2(m)) + ":" + pad2(x); }
+  function roundCount() { var c = total(); return c >= target() ? 0 : c % MALA; }
+  function renderTimer() {
+    if (!uid) return;
+    var k = key(), st = state.starts[k], running = !!state.resume[k];
+    if (!st) {
+      $("tStart").textContent = "Timer starts on first chant"; $("tClock").textContent = "";
+      $("tPause").disabled = true; $("tPause").textContent = "Pause"; $("tRestart").disabled = true; return;
+    }
+    $("tStart").textContent = "Started " + timeStr(st); $("tClock").className = running ? "" : "paused";
+    $("tClock").textContent = fmtClock(elapsedMs(k, Date.now()));
+    $("tPause").disabled = false; $("tPause").textContent = running ? "Pause" : "Resume";
+    $("tRestart").disabled = false;
+  }
+  // If the app was closed while a timer ran, count only up to the last moment it was open.
+  function closeGap() {
+    for (var k in state.resume) { state.act[k] = (state.act[k] || 0) + Math.max(0, (state.seen || state.resume[k]) - state.resume[k]); delete state.resume[k]; }
+  }
+  $("tPause").addEventListener("click", function () {
+    var k = key(), now = Date.now(); if (!state.starts[k]) return;
+    if (state.resume[k]) { state.act[k] = (state.act[k] || 0) + (now - state.resume[k]); delete state.resume[k]; toast("✓", "Timer paused", fmtClock(state.act[k]) + " so far. Tap Resume or just chant to continue."); }
+    else { state.resume[k] = now; toast("✓", "Timer running again"); }
+    state.seen = now; save(); renderTimer();
+  });
+  var armedR = false, timerR;
+  $("tRestart").addEventListener("click", function () {
+    var b = $("tRestart");
+    if (!armedR) {
+      armedR = true; b.textContent = "Tap again"; b.classList.add("confirm");
+      timerR = setTimeout(function () { armedR = false; b.textContent = "Restart"; b.classList.remove("confirm"); }, 3000); return;
+    }
+    clearTimeout(timerR); armedR = false; b.textContent = "Restart"; b.classList.remove("confirm");
+    var k = key(), inR = roundCount(), dk = dayKey(Date.now());
+    state.counts[k] = total() - inR; state.days[dk] = Math.max(0, (state.days[dk] || 0) - inR);
+    delete state.starts[k]; delete state.act[k]; delete state.resume[k];
+    save(); renderCount(); toast("✓", "Mala restarted", "This round is back to 0. Start whenever you are ready.");
+  });
+  var ticks = 0;
+  setInterval(function () {
+    if (!uid) return; renderTimer(); ticks++;
+    if (ticks % 10 === 0 && Object.keys(state.resume).length) { state.seen = Date.now(); save(); }
+  }, 1000);
+  document.addEventListener("visibilitychange", function () { if (document.hidden && uid) { state.seen = Date.now(); save(); } });
+
+  // ---- Session rows (used by the calendar and the day-by-day list) ----
+  function buildSessions(box, items) {
+    items.forEach(function (x, idx) {
+      var row = document.createElement("button"); row.type = "button"; row.className = "sess"; row.setAttribute("aria-expanded", "false");
+      var t = document.createElement("div"); t.className = "t";
+      var bb = document.createElement("b"); bb.textContent = "Mala " + (idx + 1) + " · " + timeStr(x.s) + " to " + timeStr(x.e);
+      var sm = document.createElement("small"); sm.textContent = "Took " + fmtDur(tookMs(x)) + " · " + x.m;
+      t.appendChild(bb); t.appendChild(sm); row.appendChild(t);
+      var ar = document.createElement("span"); ar.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>'; row.appendChild(ar);
+      var det = document.createElement("dl"); det.className = "detail"; det.hidden = true;
+      var dn = byId[x.d] ? byId[x.d].name : "", paused = (x.e - x.s) - tookMs(x);
+      var rows = [["Mantra", x.m], ["Deity", dn], ["Started", dateTimeStr(x.s)], ["Finished", dateTimeStr(x.e)], ["Chanting time", fmtDur(tookMs(x))]];
+      if (paused > 3000) rows.push(["Paused or away", fmtDur(paused)]);
+      rows.push(["Chants", String(MALA)]);
+      rows.forEach(function (r) {
+        if (!r[1]) return; var a = document.createElement("dt"), v = document.createElement("dd"); a.textContent = r[0]; v.textContent = r[1]; det.appendChild(a); det.appendChild(v);
+      });
+      row.addEventListener("click", function () { var open = det.hidden; det.hidden = !open; row.setAttribute("aria-expanded", open ? "true" : "false"); });
+      box.appendChild(row); box.appendChild(det);
+    });
+  }
+
+  // ---- Day by day list ----
+  var listOpen = {};
+  function setView(v) {
+    var list = v === "list";
+    $("viewCal").hidden = list; $("viewList").hidden = !list;
+    $("segCal").setAttribute("aria-pressed", list ? "false" : "true"); $("segList").setAttribute("aria-pressed", list ? "true" : "false");
+    if (list) renderList();
+  }
+  function renderList() {
+    var box = $("viewList"); box.textContent = "";
+    var now = new Date(), todayK = dayKey(now.getTime()), cnt = malaCounts();
+    var d = new Date(now.getFullYear(), now.getMonth(), now.getDate()), guard = 0;
+    while (guard++ < 800) {
+      var k = dayKey(d.getTime()), n = dayNum(k); if (!n) break;
+      box.appendChild(dayRow(k, n, k === todayK, cnt[k] || 0));
+      d.setDate(d.getDate() - 1);
+    }
+  }
+  function dayRow(k, n, isToday, c) {
+    var wrap = document.createElement("div"); wrap.style.display = "flex"; wrap.style.flexDirection = "column"; wrap.style.gap = "8px";
+    var items = state.log.filter(function (x) { return dayKey(x.e) === k; }).sort(function (a, b) { return a.s - b.s; });
+    var chants = Math.max(state.days[k] || 0, items.length * MALA);
+    var row = document.createElement("button"); row.type = "button";
+    row.className = "drow " + (c > 0 ? "green" : (isToday ? "today" : "red"));
+    var dn = document.createElement("span"); dn.className = "dn"; dn.textContent = "Day " + n;
+    var dt = document.createElement("div"); dt.className = "dt";
+    var b = document.createElement("b"); var p = k.split("-");
+    b.textContent = new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+    var sm = document.createElement("small");
+    if (c > 0) sm.textContent = c + (c === 1 ? " mala" : " malas") + " · " + chants + " chants · first started " + timeStr(items[0].s) + ", last finished " + timeStr(items[items.length - 1].e);
+    else sm.textContent = (isToday ? "No mala yet, open until midnight" : "No mala") + (chants ? " · " + chants + " chants" : "");
+    dt.appendChild(b); dt.appendChild(sm);
+    var ar = document.createElement("span"); ar.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>';
+    row.appendChild(dn); row.appendChild(dt); row.appendChild(ar);
+    var body = document.createElement("div"); body.className = "dbody"; body.hidden = true;
+    function fill() {
+      body.textContent = "";
+      if (isToday) {
+        for (var key2 in state.starts) {
+          var line = document.createElement("div"); line.className = "note";
+          line.textContent = "Mala in progress · started " + timeStr(state.starts[key2]) + " · " + fmtClock(elapsedMs(key2, Date.now())) + (state.resume[key2] ? " so far" : " (paused)");
+          body.appendChild(line);
+        }
+      }
+      if (items.length) buildSessions(body, items);
+      else { var nt = document.createElement("div"); nt.className = "note"; nt.textContent = isToday ? "Finish one mala to turn today green." : "No mala was finished on this day."; body.appendChild(nt); }
+    }
+    function setOpen(o) { body.hidden = !o; row.setAttribute("aria-expanded", o ? "true" : "false"); listOpen[k] = o; if (o) fill(); }
+    row.addEventListener("click", function () { setOpen(body.hidden); });
+    wrap.appendChild(row); wrap.appendChild(body);
+    setOpen(!!listOpen[k]);
+    return wrap;
+  }
+
+  try { if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(function () {}); } catch (e) {}
+  var lastId = null; try { lastId = localStorage.getItem("mala-current"); } catch (e) {}
+  var known = false; for (var ui = 0; ui < users.length; ui++) if (users[ui].id === lastId) known = true;
+  if (known) enter(lastId); else showLogin();
+})();
+</script>
+
+</body>
+</html>

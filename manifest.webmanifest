@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Mala counter",
+  "short_name": "Mala",
+  "description": "Count mantras on a 108-bead mala, with rounds done and remaining.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#140b28",
+  "theme_color": "#140b28",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

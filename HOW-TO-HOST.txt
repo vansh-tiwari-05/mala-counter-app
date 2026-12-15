@@ -1,0 +1,19 @@
+MALA COUNTER - how to put it online (free, no Netlify needed)
+
+GitHub Pages (easiest, free forever)
+1. Make a free account at github.com and sign in.
+2. Click + (top right) > New repository. Name it: mala  . Choose Public. Click Create repository.
+3. Click "uploading an existing file". Open this unzipped folder, select ALL the files and the icons folder
+   (all 10 files, there is no subfolder) and drag them into the page.
+   Click Commit changes.
+4. Go to Settings > Pages. Under Branch choose main and folder / (root). Click Save.
+5. Wait 1-2 minutes. Your app link is shown at the top: https://YOURNAME.github.io/mala/
+6. Open that link in Chrome on your phone > three dots > Install app.
+
+Cloudflare Pages (also free)
+1. dash.cloudflare.com > Workers & Pages > Create > Pages > Upload assets.
+2. Name the project, drag this unzipped folder in, click Deploy.
+3. Open the yourproject.pages.dev link in Chrome on your phone > three dots > Install app.
+
+TO UPDATE LATER (GitHub): open your repository > Add file > Upload files, drop the new files with the same
+names (index.html, sw.js ...), click Commit changes. Close the app fully and open it again twice.
