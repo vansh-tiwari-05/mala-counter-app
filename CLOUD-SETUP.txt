@@ -1,0 +1,41 @@
+CLOUD SYNC WITH GOOGLE (free, no card needed)
+
+This lets people sign in with Google and see their progress on any phone.
+You do these steps once. Use a computer or phone with Chrome.
+
+1. Go to console.firebase.google.com and sign in with your Google account.
+2. Click Create a project. Name it mala. Turn Google Analytics off. Click Create project.
+3. Left menu: Build > Authentication > Get started.
+   Click Google > Enable > choose your email as the support email > Save.
+4. Authentication > Settings > Authorized domains > Add domain.
+   Type: vansh-tiwari-05.github.io  (only the domain, nothing after it) > Add.
+5. Left menu: Build > Firestore Database > Create database.
+   Choose a location (for India: asia-south1 Mumbai) > Next > Start in production mode > Enable.
+6. In Firestore open the Rules tab. Delete everything there and paste this, then click Publish:
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /mala/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}
+
+7. Click the gear next to Project Overview > Project settings > General.
+   Scroll to Your apps > click the web icon </> > nickname mala > Register app.
+   Copy the four values: apiKey, authDomain, projectId, appId.
+8. In GitHub open your repository > click firebase-config.js > click the pencil (Edit).
+   Replace the line  window.MALA_FIREBASE = null;  with:
+
+window.MALA_FIREBASE = {
+  apiKey: "PASTE HERE",
+  authDomain: "PASTE HERE",
+  projectId: "PASTE HERE",
+  appId: "PASTE HERE"
+};
+
+   Click Commit changes. Wait 2 minutes. Close the app fully and open it again.
+
+The login page now shows Continue with Google, and Settings shows Cloud sync.
+The apiKey is not a secret. The rules in step 6 make sure each person can only read their own data.

@@ -364,6 +364,11 @@ button, select, textarea, input { font: inherit; color: inherit; }
       <input id="newName" class="input" type="text" maxlength="24" placeholder="Your name">
       <button class="btn primary" type="submit">Continue</button>
     </form>
+    <div class="field" id="gBox" hidden>
+      <span class="label" style="text-align:center">Or use your Google account</span>
+      <button id="gBtn" class="btn" type="button" style="justify-content:center">Continue with Google</button>
+      <div class="men" style="margin:0 auto;text-align:center">Saves your progress online, so you can open it on any phone.</div>
+    </div>
     <div class="men" style="margin:0 auto;text-align:center">Each user keeps their own counts and calendar on this phone.</div>
   </section>
 
@@ -409,6 +414,11 @@ button, select, textarea, input { font: inherit; color: inherit; }
         <button id="logoutBtn" class="btn" type="button">Log out</button>
       </div>
     </div>
+    <div class="field">
+      <span class="label">Cloud sync</span>
+      <button id="cloudBtn" class="btn" type="button" hidden></button>
+      <div class="men" id="cloudNote" style="text-align:left"></div>
+    </div>
     <label class="btn goal">Rounds to chant each day <input id="goal" type="number" min="1" max="108" value="3" inputmode="numeric"></label>
     <div class="field">
       <span class="label">Notifications</span>
@@ -442,6 +452,7 @@ button, select, textarea, input { font: inherit; color: inherit; }
   </section>
 </div>
 
+<script src="firebase-config.js"></script>
 <script>
 (function () {
   var MALA = 108;
@@ -555,7 +566,7 @@ button, select, textarea, input { font: inherit; color: inherit; }
   // Order for matching words typed in a custom mantra: specific names first.
   var MATCH = ["hanuman", "krishna", "rama", "ganesha", "shiva", "vishnu", "lakshmi", "saraswati", "surya", "durga"];
 
-  function fresh() { return { deity: "shiva", mi: 0, custom: "", goal: 3, counts: {}, today: "", act: {}, resume: {}, seen: 0, notify: false, remind: { on: false, hours: 5 }, starts: {}, log: [], days: {} }; }
+  function fresh() { return { deity: "shiva", mi: 0, custom: "", goal: 3, counts: {}, today: "", act: {}, resume: {}, seen: 0, updated: 0, notify: false, remind: { on: false, hours: 5 }, starts: {}, log: [], days: {} }; }
   var uid = null, state = fresh(), users = [];
   try { users = JSON.parse(localStorage.getItem("mala-users") || "[]"); if (!Array.isArray(users)) users = []; } catch (e) { users = []; }
   function saveUsers() { try { localStorage.setItem("mala-users", JSON.stringify(users)); } catch (e) {} }
@@ -568,6 +579,8 @@ button, select, textarea, input { font: inherit; color: inherit; }
     return st;
   }
   function save() { if (!uid) return; try { localStorage.setItem("mala-data-" + uid, JSON.stringify(state)); } catch (e) {} }
+  function touch() { state.updated = Date.now(); save(); if (window.malaCloudSoon) window.malaCloudSoon(); }
+  function curUser() { for (var i = 0; i < users.length; i++) if (users[i].id === uid) return users[i]; return null; }
   function userName() { for (var i = 0; i < users.length; i++) if (users[i].id === uid) return users[i].name; return ""; }
 
   function isCustom() { return state.custom.trim().length > 0; }
@@ -609,7 +622,7 @@ button, select, textarea, input { font: inherit; color: inherit; }
     b.type = "button"; b.className = "chip"; b.dataset.id = d.id; b.style.setProperty("--ch", d.hue);
     b.innerHTML = emblem(d.emb, 20);
     var s = document.createElement("span"); s.textContent = d.name; b.appendChild(s);
-    b.addEventListener("click", function () { state.deity = d.id; state.mi = 0; setCustom(""); save(); render(); toast("✓", d.name, mantraName()); });
+    b.addEventListener("click", function () { state.deity = d.id; state.mi = 0; setCustom(""); touch(); render(); toast("✓", d.name, mantraName()); });
     chips.appendChild(b);
   });
 
@@ -716,7 +729,7 @@ button, select, textarea, input { font: inherit; color: inherit; }
       entry = { s: state.starts[k] || now, e: now, a: elapsedMs(k, now), k: k, m: mantraName(), d: state.deity };
       state.log.push(entry); delete state.starts[k]; delete state.act[k]; delete state.resume[k];
     }
-    save(); renderCount();
+    touch(); renderCount();
     if (finished || (n < 0 && cur % MALA === 0)) syncReminder();
     try { if (navigator.vibrate) navigator.vibrate(finished ? [60, 40, 60] : 8); } catch (e) {}
     if (finished) {
@@ -742,14 +755,14 @@ button, select, textarea, input { font: inherit; color: inherit; }
       return;
     }
     clearTimeout(timer); armed = false; b.textContent = "Start over for this mantra"; b.classList.remove("confirm");
-    delete state.starts[key()]; delete state.act[key()]; delete state.resume[key()]; state.counts[key()] = 0; save(); renderCount(); toast("✓", "Counter reset", "For this mantra only. Your calendar is kept.");
+    delete state.starts[key()]; delete state.act[key()]; delete state.resume[key()]; state.counts[key()] = 0; touch(); renderCount(); toast("✓", "Counter reset", "For this mantra only. Your calendar is kept.");
   });
   $("goal").addEventListener("change", function () {
-    state.goal = Math.max(1, Math.min(108, parseInt(this.value, 10) || 1)); save(); renderCount(); toast("✓", "Rounds set to " + state.goal);
+    state.goal = Math.max(1, Math.min(108, parseInt(this.value, 10) || 1)); touch(); renderCount(); toast("✓", "Rounds set to " + state.goal);
   });
 
   $("pick").addEventListener("change", function () {
-    state.mi = parseInt(this.value, 10) || 0; setCustom(""); save(); render(); toast("✓", "Mantra set", mantraName());
+    state.mi = parseInt(this.value, 10) || 0; setCustom(""); touch(); render(); toast("✓", "Mantra set", mantraName());
   });
 
   function applyCustom() {
@@ -926,14 +939,14 @@ button, select, textarea, input { font: inherit; color: inherit; }
       var av = document.createElement("div"); av.className = "avatar"; av.textContent = initial(u.name);
       var tx = document.createElement("div");
       var nm = document.createElement("div"); nm.className = "nm"; nm.textContent = u.name;
-      var sm = document.createElement("small"); var n = userStats(u.id); sm.textContent = n + (n === 1 ? " mala" : " malas") + " so far · last opened " + when(u.last);
+      var sm = document.createElement("small"); var n = userStats(u.id); sm.textContent = n + (n === 1 ? " mala" : " malas") + " so far · last opened " + when(u.last) + (u.gid ? " · Google sync" : "");
       tx.appendChild(nm); tx.appendChild(sm);
       var go = document.createElement("span"); go.className = "go"; go.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>';
       b.appendChild(av); b.appendChild(tx); b.appendChild(go);
       b.addEventListener("click", function () { enter(u.id); });
       list.appendChild(b);
     });
-    $("ulistBox").hidden = users.length === 0;
+    $("ulistBox").hidden = users.length === 0; $("gBox").hidden = !cloudOn();
     $("newLabel").textContent = users.length ? "Or add a new user" : "Your name";
     $("newName").value = "";
     $("login").hidden = false;
@@ -949,6 +962,7 @@ button, select, textarea, input { font: inherit; color: inherit; }
     setCustom(state.custom || ""); render();
     toast("🙏", "Radhe Radhe, " + nm, "Day " + dayNum(dayKey(Date.now())) + " · Happy chanting");
     remUI(); syncReminder(); registerPeriodic();
+    cloudUI(); var cu = curUser(); if (cu && cu.gid && cloudOn()) cloudSync(false).catch(function () {});
   }
   $("newForm").addEventListener("submit", function (e) {
     e.preventDefault();
@@ -961,6 +975,7 @@ button, select, textarea, input { font: inherit; color: inherit; }
   $("logoutBtn").addEventListener("click", function () {
     save();
     try { navigator.serviceWorker.ready.then(function (r) { return r.getNotifications({ tag: "mala-progress" }); }).then(function (l) { l.forEach(function (n) { n.close(); }); }).catch(function () {}); } catch (e) {}
+    var lu = curUser(); if (lu && lu.gid && fbAuth) { try { fbAuth.signOut(); } catch (e) {} }
     putReminder({ on: false }); unregisterPeriodic();
     uid = null; state = fresh();
     try { localStorage.removeItem("mala-current"); } catch (e) {}
@@ -1163,7 +1178,7 @@ button, select, textarea, input { font: inherit; color: inherit; }
     var k = key(), now = Date.now(); if (!state.starts[k]) return;
     if (state.resume[k]) { state.act[k] = (state.act[k] || 0) + (now - state.resume[k]); delete state.resume[k]; toast("✓", "Timer paused", fmtClock(state.act[k]) + " so far. Tap Resume or just chant to continue."); }
     else { state.resume[k] = now; toast("✓", "Timer running again"); }
-    state.seen = now; save(); renderTimer();
+    state.seen = now; touch(); renderTimer();
   });
   var armedR = false, timerR;
   $("tRestart").addEventListener("click", function () {
@@ -1176,7 +1191,7 @@ button, select, textarea, input { font: inherit; color: inherit; }
     var k = key(), inR = roundCount(), dk = dayKey(Date.now());
     state.counts[k] = total() - inR; state.days[dk] = Math.max(0, (state.days[dk] || 0) - inR);
     delete state.starts[k]; delete state.act[k]; delete state.resume[k];
-    save(); renderCount(); toast("✓", "Mala restarted", "This round is back to 0. Start whenever you are ready.");
+    touch(); renderCount(); toast("✓", "Mala restarted", "This round is back to 0. Start whenever you are ready.");
   });
   var ticks = 0;
   setInterval(function () {
@@ -1260,6 +1275,110 @@ button, select, textarea, input { font: inherit; color: inherit; }
     setOpen(!!listOpen[k]);
     return wrap;
   }
+
+  // ---- Cloud sync with Google (needs the Firebase setup in CLOUD-SETUP.txt) ----
+  var FBC = window.MALA_FIREBASE || null, fbUser = null, fbReady = null, fbDb = null, fbAuth = null, cloudTimer = null, lastSync = 0, lastPull = 0;
+  function cloudOn() { return !!(FBC && FBC.apiKey && FBC.projectId); }
+  function loadScript(src) { return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = src; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); }); }
+  function initCloud() {
+    if (!cloudOn()) return Promise.reject(new Error("Cloud sync is not set up"));
+    if (!navigator.onLine) return Promise.reject(new Error("You are offline"));
+    if (fbReady) return fbReady;
+    var base = "https://www.gstatic.com/firebasejs/10.12.2/";
+    fbReady = loadScript(base + "firebase-app-compat.js").then(function () { return loadScript(base + "firebase-auth-compat.js"); })
+      .then(function () { return loadScript(base + "firebase-firestore-compat.js"); })
+      .then(function () {
+        firebase.initializeApp(FBC); fbAuth = firebase.auth(); fbDb = firebase.firestore();
+        return new Promise(function (res) { var first = true; fbAuth.onAuthStateChanged(function (u) { fbUser = u; if (first) { first = false; res(); } cloudUI(); }); });
+      }).catch(function (e) { fbReady = null; throw e; });
+    return fbReady;
+  }
+  function googleSignIn() {
+    return initCloud().then(function () {
+      var prov = new firebase.auth.GoogleAuthProvider(); prov.setCustomParameters({ prompt: "select_account" });
+      return fbAuth.signInWithPopup(prov);
+    }).then(function (r) { return r.user; });
+  }
+  function cloudFail(e) { var m = (e && (e.code || e.message)) || "Try again"; if (m === "stop") return; toast("!", "Cloud sync problem", String(m).slice(0, 90)); }
+  function cloudRef(id) { return fbDb.collection("mala").doc(id); }
+  function cloudPull(u) {
+    return cloudRef(u.gid).get().then(function (d) {
+      if (!d.exists) return null;
+      var x = d.data(); try { return { state: JSON.parse(x.state), created: x.created }; } catch (e) { return null; }
+    });
+  }
+  function cloudPush() {
+    var u = curUser();
+    if (!fbUser || !u || !u.gid || u.gid !== fbUser.uid) return Promise.resolve();
+    var body = JSON.stringify(state);
+    if (body.length > 900000) return Promise.reject(new Error("Too much history for one cloud record"));
+    return cloudRef(u.gid).set({ v: 1, name: u.name, created: u.created || Date.now(), updated: state.updated || Date.now(), state: body })
+      .then(function () { lastSync = Date.now(); cloudUI(); });
+  }
+  window.malaCloudSoon = function () {
+    var u = curUser(); if (!cloudOn() || !u || !u.gid) return;
+    clearTimeout(cloudTimer); cloudTimer = setTimeout(function () { cloudPush().catch(function () {}); }, 4000);
+  };
+  // Combine two copies of the same person's data: the newer counters win, history from both is kept.
+  function mergeStates(a, b) {
+    var newer = (b.updated || 0) > (a.updated || 0) ? b : a, m = JSON.parse(JSON.stringify(newer)), seen = {}, log = [], days = {};
+    [a.log || [], b.log || []].forEach(function (l) { l.forEach(function (x) { var id = x.s + "|" + x.e; if (!seen[id]) { seen[id] = 1; log.push(x); } }); });
+    log.sort(function (p, q) { return p.e - q.e; }); m.log = log;
+    [a.days || {}, b.days || {}].forEach(function (d) { for (var k in d) days[k] = Math.max(days[k] || 0, d[k]); }); m.days = days;
+    m.updated = Math.max(a.updated || 0, b.updated || 0);
+    return m;
+  }
+  function cloudSync(manual) {
+    var u = curUser(); if (!u || !u.gid) return Promise.resolve();
+    return initCloud().then(function () {
+      if (!fbUser || fbUser.uid !== u.gid) throw new Error("signin");
+      return cloudPull(u);
+    }).then(function (c) {
+      if (c) {
+        if (c.created && (!u.created || c.created < u.created)) { u.created = c.created; saveUsers(); }
+        var merged = mergeStates(state, c.state); merged.notify = state.notify; merged.remind = state.remind;
+        state = merged; save(); rollDay(true); render(); syncReminder();
+      }
+      return cloudPush();
+    }).then(function () { lastPull = Date.now(); if (manual) toast("✓", "Synced", "Your progress is saved online."); cloudUI(); })
+      .catch(function (e) { if (e && e.message === "signin") { cloudUI(); if (manual) toast("!", "Please sign in with Google", "Then tap Sync now."); } else if (manual) cloudFail(e); });
+  }
+  // Sign in with Google from Settings: link this user, then sync.
+  function cloudConnect() {
+    var u = curUser(); if (!u) return;
+    googleSignIn().then(function (fu) {
+      if (u.gid && u.gid !== fu.uid) { toast("!", "Different Google account", "This user is linked to another account."); return fbAuth.signOut(); }
+      u.gid = fu.uid; saveUsers(); return cloudSync(true);
+    }).catch(cloudFail);
+  }
+  $("cloudBtn").addEventListener("click", function () {
+    var u = curUser(); if (!u) return;
+    if (u.gid && fbUser && fbUser.uid === u.gid) cloudSync(true); else cloudConnect();
+  });
+  // Sign in with Google from the login page: open the linked user, or make one.
+  $("gBtn").addEventListener("click", function () {
+    googleSignIn().then(function (fu) {
+      var found = null; users.forEach(function (x) { if (x.gid === fu.uid) found = x; });
+      if (!found) {
+        found = { id: "g" + fu.uid.slice(0, 10), name: fu.displayName || fu.email || "Friend", gid: fu.uid, created: Date.now(), last: Date.now() };
+        users.push(found); saveUsers();
+      }
+      enter(found.id);
+    }).catch(cloudFail);
+  });
+  function cloudUI() {
+    var note = $("cloudNote"), btn = $("cloudBtn"), u = curUser();
+    if (!cloudOn()) { btn.hidden = true; note.textContent = "Cloud sync is not set up in this copy of the app. See CLOUD-SETUP.txt."; return; }
+    btn.hidden = false;
+    if (!u) return;
+    if (!u.gid) { btn.textContent = "Sync this user with Google"; note.textContent = "Saves your progress online, so you can open it on any phone."; }
+    else if (fbUser && fbUser.uid === u.gid) { btn.textContent = "Sync now"; note.textContent = "Linked to " + (fbUser.email || "your Google account") + (lastSync ? " · last saved " + timeStr(lastSync) : "") + ". Changes upload by themselves."; }
+    else { btn.textContent = "Sign in with Google to sync"; note.textContent = "This user is linked to a Google account. Sign in to sync."; }
+  }
+  document.addEventListener("visibilitychange", function () {
+    var u = curUser(); if (!document.hidden && u && u.gid && cloudOn() && Date.now() - lastPull > 60000) cloudSync(false).catch(function () {});
+  });
+  cloudUI();
 
   try { if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(function () {}); } catch (e) {}
   var lastId = null; try { lastId = localStorage.getItem("mala-current"); } catch (e) {}
